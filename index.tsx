@@ -102,12 +102,15 @@ function showNotice(text: string, variant: "critical" | "success" = "success") {
 
 function makeTestMessageId() {
     const discordEpoch = 1_420_070_400_000n;
-    return ((BigInt(Date.now()) - discordEpoch) << 22n).toString();
+    const sequence = BigInt(Math.floor(Math.random() * 2 ** 22));
+    return (((BigInt(Date.now()) - discordEpoch) << 22n) | sequence).toString();
 }
 
 function queueTestNotification() {
     try {
         if (pendingTestTimer) clearTimeout(pendingTestTimer);
+        if (cleanupTestTimer) clearTimeout(cleanupTestTimer);
+        removeTestMessage();
         pendingTestTimer = setTimeout(() => {
             pendingTestTimer = undefined;
             dispatchTestMessage();
@@ -180,6 +183,7 @@ function dispatchTestMessage() {
         if (cleanupTestTimer) clearTimeout(cleanupTestTimer);
         cleanupTestTimer = setTimeout(() => removeTestMessage(), 8_000);
     } catch {
+        removeTestMessage();
         showNotice("The local test could not use Discord's notification path.", "critical");
     }
 }
