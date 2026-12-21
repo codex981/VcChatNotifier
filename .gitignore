@@ -1,0 +1,6 @@
+.env
+.env.*
+settings.json
+settings.local.json
+*.settings.json
+priority-users.txt

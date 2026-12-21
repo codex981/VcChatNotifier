@@ -1,0 +1,58 @@
+name: Check against latest Vencord
+
+on:
+  push:
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out plugin
+        uses: actions/checkout@v7
+
+      - name: Check out latest Vencord
+        uses: actions/checkout@v7
+        with:
+          repository: Vendicated/Vencord
+          ref: main
+          path: vencord
+
+      - name: Place userplugin in Vencord
+        run: |
+          mkdir -p vencord/src/userplugins/vcChatNotifier
+          git archive HEAD | tar -x -C vencord/src/userplugins/vcChatNotifier
+
+      - name: Set up pnpm from Vencord package.json
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: vencord/package.json
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: vencord/pnpm-lock.yaml
+
+      - name: Install Vencord dependencies
+        working-directory: vencord
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check
+        working-directory: vencord
+        run: pnpm test:ts
+
+      - name: Lint plugin folder
+        working-directory: vencord
+        run: pnpm exec oxlint --no-ignore src/userplugins/vcChatNotifier/index.tsx
+
+      - name: Build development bundle
+        working-directory: vencord
+        run: pnpm build --dev
