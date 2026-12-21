@@ -33,6 +33,8 @@ Use a friend or second account to send the messages. Keep Discord's Game Overlay
 4. Leave A and ask the friend to post there again. Expect none.
 5. Check exclusions with messages or states you can safely create: your own message, a blocked/ignored author, an edit, a reaction, a system message, and an `@silent` message should not create a notification. DND and Streamer Mode with notifications off should also suppress it.
 
+6. Disable the plugin and repeat a muted-channel message. Expect Discord's original behavior.
+
 Record each result as pass/fail. The local test button verifies only that the native delivery route can display a notification; it does not verify these routing rules.
 
 ## Update
