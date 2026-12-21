@@ -23,6 +23,18 @@ The test creates a local synthetic message in the currently selected server chan
 
 The plugin does not fetch messages. It can only react to messages Discord delivers to the client and passes to its notification decision. Large or unopened servers may not deliver every channel event to the client, so priority people are not guaranteed to notify in channels that Discord has not delivered locally.
 
+## Manual acceptance check
+
+Use a friend or second account to send the messages. Keep Discord's Game Overlay message notifications enabled and leave Discord unfocused while checking delivery.
+
+1. Connect to voice channel A, leave its chat selected in Discord, focus a game, and ask the friend to post in A. Expect one in-game notification.
+2. While still connected to A, ask the friend to post in voice channel B. Expect none. Add that friend to priority people and repeat; expect one.
+3. In a muted server, ask a priority person and a non-priority person to post in a text channel. Expect one for the priority person and none for the other.
+4. Leave A and ask the friend to post there again. Expect none.
+5. Check exclusions with messages or states you can safely create: your own message, a blocked/ignored author, an edit, a reaction, a system message, and an `@silent` message should not create a notification. DND and Streamer Mode with notifications off should also suppress it.
+
+Record each result as pass/fail. The local test button verifies only that the native delivery route can display a notification; it does not verify these routing rules.
+
 ## Update
 
 Run `update.ps1` from this repository while Discord is fully quit. It fast-forwards this plugin and Vencord, installs the locked dependencies, rebuilds Vencord, and runs its injector. Review any installer window and complete its prompts.

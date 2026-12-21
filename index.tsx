@@ -235,6 +235,7 @@ export default definePlugin({
             if (!channel || !authorId || (!isLocalTest && authorId === currentUser.id)) return false;
             if (settings.store.ignoreBots && UserStore.getUser(authorId)?.bot) return false;
             if (message.type !== MessageType.DEFAULT) return false;
+            if (message.edited_timestamp) return false;
             if ((message.flags & MessageFlags.SUPPRESS_NOTIFICATIONS) !== 0) return false;
             if (RelationshipStore.isBlockedOrIgnored(authorId)) return false;
             if (PresenceStore.getStatus(currentUser.id) === "dnd") return false;
