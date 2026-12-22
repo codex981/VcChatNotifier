@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 - 2026-12-22
+
+- Localize setup, status messages and prompts in all eight guide languages, with a picker and Arabic right-to-left layout.
+- Highlight full restoration and its backup warning in red. Cancel is the default.
+- Offer to close Discord and continue after explicit confirmation, including during updates. Warn about calls, streams, unsaved work and forced exit.
+- Test the language switcher and client selection using isolated fixtures.
+
 ## 0.1.1 - 2026-12-22
 
 - Require Discord to be fully closed while installing so the official CLI cannot relaunch it with a separate profile. Users start Discord normally afterward.

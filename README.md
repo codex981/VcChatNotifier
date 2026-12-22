@@ -12,9 +12,9 @@
 
 Use **Discord Stable for Windows x64**. The installer includes Vencord and VcChatNotifier. You don't need Git, Node.js, pnpm or a terminal.
 
-1. Download **VcChatNotifier-Setup.exe** using the blue button. No GitHub account is required.
-2. Finish your call. Right-click Discord by the Windows clock and choose **Quit Discord**. The buttons unlock when Discord has fully closed.
-3. Open setup and click **Install**. When it finishes, open Discord normally from Start. Leave the server muted and join a voice channel.
+1. Download and open **VcChatNotifier-Setup.exe**. Setup starts in your Windows language when supported. Choose any of the eight languages at the top.
+2. Click **Install**. With Discord running, click **Close Discord and install** instead. Save your work first. Closing Discord ends calls and streams. Setup asks before closing the app and can force it to exit if it remains in the tray. **Cancel** leaves Discord open.
+3. After setup finishes, open Discord normally from Start. Leave the server muted and join a voice channel.
 
 **If your themes disappeared with v0.1.0**, quit Discord from the tray, run this version, choose **Update / repair** (or **Install**) and open Discord normally. The old installer could start Discord with a separate Vencord profile. This release keeps your usual profile. It leaves any separate profiles on disk without merging them.
 
@@ -41,7 +41,7 @@ The plugin preserves Discord's normal alerts. It adds none for your own messages
 
 ## Update or remove
 
-Quit Discord from the tray first. Open the latest installer, choose one of the options below, then launch Discord normally.
+Open the latest installer. Choose **Close Discord and update** if Discord is running, or select the action you need below. After confirmation, setup closes Discord and continues automatically. Reopen Discord normally when finished.
 
 | Button | Effect |
 | --- | --- |
@@ -50,7 +50,9 @@ Quit Discord from the tray first. Open the latest installer, choose one of the o
 | **Restore original Discord** | Disconnect Vencord entirely. All plugins, themes and custom CSS become unavailable in Discord. |
 
 > [!WARNING]
-> Before a full restore, use **Vencord Settings → Backup & Restore** and keep a separate copy of your local theme files. The installer leaves local data on disk, but recovering all customizations without a backup may be difficult. The confirmation defaults to **No**.
+> Before a full restore, use **Vencord Settings → Backup & Restore** and keep a separate copy of your local theme files. The installer leaves local data on disk, but recovering all customizations without a backup may be difficult. The red confirmation defaults to **Cancel**.
+
+**Where your data stays.** Setup does not upload your backups, preferences, themes or priority list. Restoring original Discord disconnects Vencord without deleting its local profile. Reinstalling Vencord can reuse those files. Separate profiles are not merged.
 
 To pause notifications without uninstalling anything, switch off the plugin in **Plugins** and restart when prompted.
 

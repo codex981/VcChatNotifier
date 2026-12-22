@@ -10,8 +10,8 @@ Sunucular sessizde kalsın. Bağlı olduğun ses kanalının yazılı sohbetinde
 
 Windows için Discord Stable gerekir. Vencord ve eklenti kurulum dosyasına dahildir. Node.js veya Git yüklemen ya da komut yazman gerekmez.
 
-1. **VcChatNotifier-Setup.exe** dosyasını indirip aç. Görüşmeni bitir. Saatin yanındaki Discord simgesine sağ tıkla ve **Quit Discord** seçeneğine bas.
-2. Düğmeler etkinleşince **Install** seçeneğine tıkla. Ardından Başlat menüsünden Discord’u aç.
+1. **VcChatNotifier-Setup.exe** dosyasını aç ve dil menüsünden **Türkçe** seç.
+2. **Yükle** veya **Discord’u kapat ve yükle** seçeneğine tıkla. Onaylamadan önce çalışmanı kaydet. Aramalar ve yayınlar sona erer, gerekirse Discord zorla kapatılır. İşlem bitince Discord’u yeniden aç.
 3. Bir ses kanalına katıl ve başka bir sohbete veya oyuna geç. Sunucunun sesini açmana gerek yok.
 
 Kurulum olağan ayarlarını ve temalarını korur. Başka bir özel sürüm algılarsa kurulumu durdurur. Bu durumda [elle kurulum kılavuzunu](manual.md) izle. Eklentiyi daha önce kapattıysan **Vencord Settings → Plugins** bölümünden aç.
@@ -28,6 +28,6 @@ Rahatsız Etmeyin ve bildirimlerin kapalı olduğu Yayıncı Modu dikkate alın�
 
 ## Güncelleme ve kaldırma
 
-Discord’u sistem tepsisinden kapat ve en son kurulum dosyasını aç. **Update / repair** sürümü günceller ve 0.1.0 sonrasında normal profiline dönmene yardımcı olur. **Uninstall this plugin** yalnızca VcChatNotifier’ı kaldırır. Vencord, diğer eklentiler ve temaların kalır.
+**Güncelle veya onar** sürümü günceller ve 0.1.0 sonrasında normal profiline dönmene yardımcı olur. **Yalnızca bu eklentiyi kaldır** yalnızca VcChatNotifier’ı kaldırır. Vencord, diğer eklentiler ve temaların kalır.
 
-**Uyarı.** **Restore original Discord** Vencord bağlantısını kaldırır. Tüm eklenti ve temalara erişimin durur. Onaylamadan önce **Backup & Restore** ile yedek al ve temalarını kopyala. Yerel dosyalar kalsa da yedek olmadan her şeyi geri almak zor olabilir. Ardından Discord’u normal şekilde aç.
+**Uyarı.** **Discord’u özgün hâline döndür** Vencord bağlantısını kaldırır. Tüm eklenti ve temalara erişimin durur. Onaylamadan önce **Backup & Restore** ile yedek al ve temalarını kopyala. Yerel dosyalar kalsa da yedek olmadan her şeyi geri almak zor olabilir. Ardından Discord’u normal şekilde aç.

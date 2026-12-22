@@ -10,8 +10,8 @@ Gardez vos serveurs en sourdine et recevez les messages du chat de votre salon v
 
 Utilisez Discord Stable pour Windows. Le programme inclut Vencord et le module. Vous n’avez besoin ni de Node.js, ni de Git, ni d’un terminal.
 
-1. Téléchargez et ouvrez **VcChatNotifier-Setup.exe**. Terminez votre appel, faites un clic droit sur Discord près de l’horloge et choisissez **Quit Discord**.
-2. Cliquez sur **Install** lorsque les boutons deviennent actifs. Ouvrez ensuite Discord depuis le menu Démarrer.
+1. Ouvrez **VcChatNotifier-Setup.exe** et choisissez **Français** dans la liste des langues.
+2. Cliquez sur **Installer** ou **Fermer Discord et installer**. Enregistrez votre travail avant de confirmer. Les appels et diffusions s’arrêteront et le programme pourra forcer la fermeture de Discord. Rouvrez ensuite Discord normalement.
 3. Rejoignez un salon vocal et passez à une autre discussion ou à votre jeu. Laissez le serveur en sourdine.
 
 Vos réglages et thèmes habituels sont conservés. Le programme s’arrête s’il détecte une autre version personnalisée. Suivez alors le [guide manuel](manual.md). Si vous aviez désactivé le module, réactivez-le dans **Vencord Settings → Plugins**.
@@ -28,6 +28,6 @@ Le module respecte le mode Ne pas déranger et le mode streamer si les notificat
 
 ## Mise à jour et retrait
 
-Quittez Discord près de l’horloge et ouvrez le dernier programme d’installation. **Update / repair** met à jour la version et permet de retrouver votre profil habituel après la version 0.1.0. **Uninstall this plugin** retire uniquement VcChatNotifier et conserve Vencord, ses autres modules et vos thèmes.
+**Mettre à jour ou réparer** met à jour la version et permet de retrouver votre profil habituel après la version 0.1.0. **Désinstaller uniquement ce module** retire uniquement VcChatNotifier et conserve Vencord, ses autres modules et vos thèmes.
 
-**Attention.** **Restore original Discord** déconnecte Vencord et rend tous ses modules et thèmes indisponibles. Avant de confirmer, utilisez **Backup & Restore** et copiez vos thèmes. Les fichiers locaux sont conservés mais la récupération peut être difficile sans sauvegarde. Rouvrez ensuite Discord normalement.
+**Attention.** **Restaurer Discord d’origine** déconnecte Vencord et rend tous ses modules et thèmes indisponibles. Avant de confirmer, utilisez **Backup & Restore** et copiez vos thèmes. Les fichiers locaux sont conservés mais la récupération peut être difficile sans sauvegarde. Rouvrez ensuite Discord normalement.

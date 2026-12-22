@@ -10,8 +10,8 @@ Lass deine Server stummgeschaltet. Du erhältst Hinweise für den Textchat deine
 
 Du brauchst Discord Stable für Windows. Vencord und das Plugin sind enthalten. Du brauchst weder Node.js noch Git oder ein Terminal.
 
-1. Lade **VcChatNotifier-Setup.exe** herunter und öffne die Datei. Beende deinen Anruf. Klicke mit der rechten Maustaste auf Discord neben der Uhr und wähle **Quit Discord**.
-2. Klicke auf **Install**, sobald die Schaltflächen aktiv sind. Öffne danach Discord über das Startmenü.
+1. Öffne **VcChatNotifier-Setup.exe** und wähle **Deutsch** in der Sprachauswahl.
+2. Klicke auf **Installieren** oder **Discord schließen und installieren**. Sichere deine Arbeit vor der Bestätigung. Anrufe und Streams enden und das Setup kann das Schließen erzwingen. Öffne Discord danach wie gewohnt.
 3. Tritt einem Sprachkanal bei und wechsle in einen anderen Chat oder ins Spiel. Der Server kann stumm bleiben.
 
 Deine gewohnten Einstellungen und Themes bleiben erhalten. Das Setup schützt andere eigene Builds und bricht in diesem Fall ab. Nutze dann die [manuelle Installation](manual.md). Bereits deaktivierte Plugins kannst du unter **Vencord Settings → Plugins** einschalten.
@@ -28,6 +28,6 @@ Das Installationsprogramm ist nicht digital signiert. Lade es nur aus diesem Rep
 
 ## Aktualisieren und entfernen
 
-Beende Discord über den Infobereich und öffne das neueste Setup. **Update / repair** aktualisiert die Version und hilft nach Version 0.1.0, dein gewohntes Profil wieder zu verwenden. **Uninstall this plugin** entfernt nur VcChatNotifier. Vencord, die anderen Plugins und deine Themes bleiben erhalten.
+**Aktualisieren oder reparieren** aktualisiert die Version und hilft nach Version 0.1.0, dein gewohntes Profil wieder zu verwenden. **Nur dieses Plugin deinstallieren** entfernt nur VcChatNotifier. Vencord, die anderen Plugins und deine Themes bleiben erhalten.
 
-**Achtung.** **Restore original Discord** trennt Vencord von Discord. Alle Plugins und Themes sind dann deaktiviert. Erstelle vor der Bestätigung mit **Backup & Restore** eine Sicherung und kopiere deine Themes. Die lokalen Dateien bleiben erhalten, aber ohne Sicherung kann die Wiederherstellung schwierig sein. Starte Discord danach wie gewohnt.
+**Achtung.** **Original-Discord wiederherstellen** trennt Vencord von Discord. Alle Plugins und Themes sind dann deaktiviert. Erstelle vor der Bestätigung mit **Backup & Restore** eine Sicherung und kopiere deine Themes. Die lokalen Dateien bleiben erhalten, aber ohne Sicherung kann die Wiederherstellung schwierig sein. Starte Discord danach wie gewohnt.

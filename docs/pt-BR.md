@@ -10,8 +10,8 @@ Mantenha os servidores silenciados e receba avisos do chat do canal de voz atual
 
 Use o Discord Stable para Windows. O instalador inclui o Vencord e o plugin. Você não precisa instalar Node.js, Git ou usar o terminal.
 
-1. Baixe e abra **VcChatNotifier-Setup.exe**. Encerre a chamada, clique com o botão direito no ícone do Discord perto do relógio e escolha **Quit Discord**.
-2. Quando os botões forem liberados, clique em **Install**. Depois, abra o Discord pelo menu Iniciar.
+1. Abra **VcChatNotifier-Setup.exe** e selecione **Português (Brasil)** na lista de idiomas.
+2. Clique em **Instalar** ou **Fechar o Discord e instalar**. Salve seu trabalho antes de confirmar. As chamadas e transmissões serão interrompidas e o instalador poderá forçar o encerramento do Discord. Depois, abra o Discord normalmente.
 3. Entre em um canal de voz e mude para outra conversa ou para o jogo. O servidor pode continuar silenciado.
 
 O instalador mantém suas preferências e temas habituais. Se detectar outra versão personalizada, ele para para protegê-la. Nesse caso, siga o [guia manual](manual.md). Se já desativou o plugin, ative-o em **Vencord Settings → Plugins**.
@@ -28,6 +28,6 @@ O plugin respeita Não perturbe e o modo Streamer com avisos desativados. Ele ig
 
 ## Atualização e remoção
 
-Feche o Discord pela bandeja e abra o instalador mais recente. **Update / repair** atualiza a versão e ajuda a recuperar o perfil habitual após usar a versão 0.1.0. **Uninstall this plugin** remove somente o VcChatNotifier e mantém o Vencord, os outros plugins e seus temas.
+**Atualizar ou reparar** atualiza a versão e ajuda a recuperar o perfil habitual após usar a versão 0.1.0. **Desinstalar apenas este plugin** remove somente o VcChatNotifier e mantém o Vencord, os outros plugins e seus temas.
 
-**Atenção.** **Restore original Discord** desconecta o Vencord e deixa todos os plugins e temas indisponíveis. Antes de confirmar, use **Backup & Restore** e copie os temas. Os arquivos locais são mantidos, mas pode ser difícil recuperar tudo sem uma cópia. Abra o Discord normalmente ao terminar.
+**Atenção.** **Restaurar o Discord original** desconecta o Vencord e deixa todos os plugins e temas indisponíveis. Antes de confirmar, use **Backup & Restore** e copie os temas. Os arquivos locais são mantidos, mas pode ser difícil recuperar tudo sem uma cópia. Abra o Discord normalmente ao terminar.

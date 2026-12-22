@@ -2,6 +2,8 @@
 
 ## Verified
 
+- Version 0.1.2 passed offline checks for eight languages, localized shutdown and full-restore warnings, the default Cancel button, safe process selection and the existing install and removal tests. The process test uses a child of the test executable. No live call or user account is required.
+
 - Version 0.1.1 passed TypeScript, explicit plugin lint and production builds. All 179 standard plugin entries from the pinned Vencord build remain present.
 - On Windows, the actual 0.1.1 installer installed the bundle with Discord closed. On normal startup the original theme was visible and VcChatNotifier was enabled in the Plugins page. No additional settings directory was created in the new build.
 - The fixture passed fresh install, repeat installation, stock Vencord reuse, standalone fallback, plugin-only removal, legacy upgrade, custom-build protection, theme and preference preservation, and full restore.
@@ -16,7 +18,7 @@
 
 ## Open
 
-- Removal and full restore were tested on isolated fixtures only. The full [manual checklist](docs/manual.md#manual-acceptance-check) has no independent per-case live results.
+- Automatic shutdown, removal and full restore were tested on isolated fixtures only. The full [manual checklist](docs/manual.md#manual-acceptance-check) has no independent per-case live results.
 - Unopened and large servers can only notify when Discord delivers the event. No server-wide subscription or history request is made. Coverage on this account is unverified.
 
 ## Next step
