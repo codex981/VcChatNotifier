@@ -5,266 +5,274 @@
  */
 
 import { NavContextMenuPatchCallback } from "@api/ContextMenu";
+import { isPluginEnabled } from "@api/PluginManager";
 import { definePluginSettings } from "@api/Settings";
 import { Button } from "@components/Button";
-import { Devs } from "@utils/constants";
+import { Flex } from "@components/Flex";
+import { Heading } from "@components/Heading";
+import { Paragraph } from "@components/Paragraph";
 import definePlugin, { OptionType } from "@utils/types";
 import type { MessageJSON, User } from "@vencord/discord-types";
 import { MessageFlags, MessageType } from "@vencord/discord-types/enums";
+import { findByPropsLazy, findStoreLazy } from "@webpack";
 import {
-    ChannelStore,
-    FluxDispatcher,
-    Menu,
-    PresenceStore,
-    RelationshipStore,
-    SelectedChannelStore,
-    showToast,
-    StreamerModeStore,
-    UserStore,
-    VoiceStateStore,
-    WindowStore
+    ChannelStore, Menu, NotificationSettingsStore, RelationshipStore, SelectedChannelStore,
+    SelfPresenceStore, showToast, StreamerModeStore, TextInput, UserStore, useState, WindowStore
 } from "@webpack/common";
-
-interface UserContextProps {
-    user?: User;
-}
 
 const settings = definePluginSettings({
     connectedVoiceChat: {
         type: OptionType.BOOLEAN,
-        description: "Notify for messages in the server voice channel you are currently connected to.",
+        description: "Notify for chat in your current server voice channel.",
         default: true
     },
     priorityPeople: {
         type: OptionType.BOOLEAN,
-        description: "Notify for messages from priority people in any server channel.",
+        description: "Notify for people on your list in any server channel, including muted servers.",
         default: true
     },
     ignoreBots: {
         type: OptionType.BOOLEAN,
-        description: "Do not add notifications for messages from bots.",
+        description: "Skip bot messages.",
         default: true
     },
     onlyWhenDiscordUnfocused: {
         type: OptionType.BOOLEAN,
-        description: "Only add notifications while Discord is not focused.",
+        description: "Only add notifications while Discord is in the background.",
         default: true
     },
+    // Keep the existing string key to preserve lists saved by earlier builds.
     priorityUserIds: {
-        type: OptionType.STRING,
-        displayName: "Priority people (user IDs)",
-        description: "Comma or space separated Discord user IDs. Right-click a user to add or remove them.",
+        type: OptionType.COMPONENT,
+        component: PriorityList,
         default: ""
     }
 });
 
-const localTestMessageIds = new Set<string>();
-let pendingTestTimer: ReturnType<typeof setTimeout> | undefined;
-let cleanupTestTimer: ReturnType<typeof setTimeout> | undefined;
-let pendingTestMessage: { channelId: string; id: string; } | undefined;
+const userIdPattern = /^\d{15,20}$/;
 
-function getPriorityUserIds() {
-    return new Set(
-        settings.store.priorityUserIds
-            .split(/[\s,]+/)
-            .filter(id => /^\d{17,20}$/.test(id))
+function splitIds(input: string): string[] {
+    return input.split(/[\s,;،؛]+/).filter(Boolean)
+        .map(token => token.replace(/^<@!?(\d+)>$/, "$1"));
+}
+
+function getPriorityUserIds(raw: string = settings.store.priorityUserIds): Set<string> {
+    return new Set(splitIds(raw).filter(token => userIdPattern.test(token)));
+}
+
+function saveIds(ids: Set<string>) {
+    settings.store.priorityUserIds = [...ids].join(", ");
+}
+
+function PriorityList() {
+    const { priorityUserIds } = settings.use(["priorityUserIds"]);
+    const ids = getPriorityUserIds(priorityUserIds);
+    const [draft, setDraft] = useState("");
+    const [status, setStatus] = useState("");
+
+    function add() {
+        const incoming = splitIds(draft);
+        if (!incoming.length || incoming.some(token => !userIdPattern.test(token))) {
+            setStatus("Paste numeric user IDs or mentions. Separate several with spaces or commas.");
+            return;
+        }
+        const current = getPriorityUserIds();
+        const before = current.size;
+        for (const id of incoming) {
+            if (id !== UserStore.getCurrentUser().id) current.add(id);
+        }
+        if (current.size === before) {
+            setStatus("Already listed or your own ID.");
+            return;
+        }
+        saveIds(current);
+        setDraft("");
+        setStatus("Saved " + (current.size - before) + " new entries.");
+    }
+
+    return (
+        <Flex flexDirection="column" gap={8}>
+            <Heading tag="h4">Priority people ({ids.size})</Heading>
+            <Paragraph>Paste one or more user IDs, or right-click a user. Changes save immediately.</Paragraph>
+            <Flex gap={8} alignItems="center">
+                <div style={{ flex: 1, minWidth: 0 }} onKeyDown={event => {
+                    if (event.key !== "Enter") return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    add();
+                }}>
+                    <TextInput value={draft} onChange={setDraft} placeholder="User IDs separated by commas or spaces" />
+                </div>
+                <Button onClick={add} disabled={!draft.trim()}>Add &amp; save</Button>
+            </Flex>
+            <div role="status">{status && <Paragraph>{status}</Paragraph>}</div>
+            {[...ids].map(id => (
+                <Flex key={id} alignItems="center" justifyContent="space-between">
+                    <Paragraph>{UserStore.getUser(id)?.username ?? "User"} · {id}</Paragraph>
+                    <Button variant="dangerSecondary" size="small" onClick={() => {
+                        const current = getPriorityUserIds();
+                        current.delete(id);
+                        saveIds(current);
+                        setStatus("Removed and saved.");
+                    }}>Remove</Button>
+                </Flex>
+            ))}
+        </Flex>
     );
 }
 
-function togglePriorityUser(userId: string) {
-    const ids = getPriorityUserIds();
-    if (ids.has(userId)) ids.delete(userId);
-    else ids.add(userId);
-    settings.store.priorityUserIds = [...ids].sort().join(", ");
-}
-
-const userContextMenu: NavContextMenuPatchCallback = (children, props: UserContextProps) => {
-    const { user } = props;
+const userContextMenu: NavContextMenuPatchCallback = (children, { user }: { user?: User; }) => {
     if (!user || user.id === UserStore.getCurrentUser().id) return;
-
-    const isPriority = getPriorityUserIds().has(user.id);
+    const listed = getPriorityUserIds().has(user.id);
     children.push(
         <Menu.MenuItem
             id="vc-chat-notifier-toggle-priority"
-            label={isPriority ? "Remove from VcChatNotifier priority people" : "Add to VcChatNotifier priority people"}
-            action={() => togglePriorityUser(user.id)}
+            label={listed ? "Remove from priority people" : "Add to priority people"}
+            action={() => {
+                const ids = getPriorityUserIds();
+                if (listed) ids.delete(user.id);
+                else ids.add(user.id);
+                saveIds(ids);
+                showToast({ text: listed ? "Removed from priority people." : "Added to priority people.", variant: "success" });
+            }}
         />
     );
 };
 
-function showNotice(text: string, variant: "critical" | "success" = "success") {
+function suppressed() {
+    return !isPluginEnabled("VcChatNotifier")
+        || SelfPresenceStore.getStatus() === "dnd"
+        || (StreamerModeStore.enabled && StreamerModeStore.disableNotifications)
+        || (settings.store.onlyWhenDiscordUnfocused && WindowStore.isFocused());
+}
+
+// A preview only enters the final local display layer. Dispatching a synthetic
+// MESSAGE_CREATE would also affect read state, analytics and unrelated plugins.
+const overlayBridge = findStoreLazy("OverlayBridgeStore") as { getFocusedPID(): number | null; };
+const overlaySettings = findStoreLazy("OverlaySettingsStore") as { isNotificationDisabled(kind: string): boolean; };
+const overlayNotifications = findStoreLazy("OverlayNotificationsStore") as {
+    vcChatNotifierPreview?: (props: { title: string; body: string; onNotificationShow(): void; }) => void;
+};
+const sounds = findByPropsLazy("showNotification", "playNotificationSound");
+let timer: ReturnType<typeof setTimeout> | undefined;
+let preview: Notification | undefined;
+
+function previewSound() {
     try {
-        showToast({ text, variant });
+        if (!suppressed() && !NotificationSettingsStore.isSoundDisabled("message1"))
+            sounds.playNotificationSound("message1", 0.4);
     } catch {
-        // Notification UI is optional; the plugin must stay safe if it is unavailable.
+        // Sound is optional and must never trigger a second notification.
     }
 }
 
-function makeTestMessageId() {
-    const discordEpoch = 1_420_070_400_000n;
-    const sequence = BigInt(Math.floor(Math.random() * 2 ** 22));
-    return (((BigInt(Date.now()) - discordEpoch) << 22n) | sequence).toString();
+function deliverPreview() {
+    timer = undefined;
+    try {
+        if (suppressed()) {
+            showToast({ text: "Test skipped. Check focus, DND and Streamer Mode.", variant: "critical" });
+            return;
+        }
+        const title = "VcChatNotifier";
+        const body = "Local test message";
+        if (overlayBridge.getFocusedPID() != null && !overlaySettings.isNotificationDisabled("Text Chat")) {
+            if (!overlayNotifications.vcChatNotifierPreview) throw new Error("Overlay preview unavailable");
+            overlayNotifications.vcChatNotifierPreview({ title, body, onNotificationShow: previewSound });
+            return;
+        }
+
+        if (NotificationSettingsStore.getDesktopType() === "NEVER" || Notification.permission !== "granted") {
+            showToast({ text: "Desktop notifications are disabled.", variant: "critical" });
+            return;
+        }
+        // Discord's desktop HTML notification transport, without view tracking.
+        preview = new Notification(title, { body, silent: true, tag: "vc-chat-notifier-preview" });
+        preview.onshow = previewSound;
+    } catch {
+        showToast({ text: "Notification preview unavailable. Reload Discord after updating.", variant: "critical" });
+    }
 }
 
 function queueTestNotification() {
-    try {
-        if (pendingTestTimer) clearTimeout(pendingTestTimer);
-        if (cleanupTestTimer) clearTimeout(cleanupTestTimer);
-        removeTestMessage();
-        pendingTestTimer = setTimeout(() => {
-            pendingTestTimer = undefined;
-            dispatchTestMessage();
-        }, 10_000);
-        showNotice("Local test queued. Switch to your game before it fires.");
-    } catch {
-        showNotice("Could not schedule the local test notification.", "critical");
-    }
-}
-
-function dispatchTestMessage() {
-    try {
-        const currentUser = UserStore.getCurrentUser();
-        const voiceChannelId = VoiceStateStore.getVoiceStateForUser(currentUser.id)?.channelId;
-        const selectedChannelId = SelectedChannelStore.getChannelId();
-        const selectedChannel = selectedChannelId ? ChannelStore.getChannel(selectedChannelId) : undefined;
-        const channelId = selectedChannel?.guild_id ? selectedChannelId : voiceChannelId;
-        const channel = channelId ? ChannelStore.getChannel(channelId) : undefined;
-
-        if (!channel || !channel.guild_id) {
-            showNotice("Open a server channel or connect to a server voice channel to run the local delivery test.", "critical");
-            return;
-        }
-
-        if (PresenceStore.getStatus(currentUser.id) === "dnd" || (StreamerModeStore.enabled && StreamerModeStore.disableNotifications)) {
-            showNotice("Discord status or Streamer Mode is suppressing notifications.", "critical");
-            return;
-        }
-
-        if (settings.store.onlyWhenDiscordUnfocused && WindowStore.isFocused()) {
-            showNotice("Discord is still focused. Switch to your game before the test fires.", "critical");
-            return;
-        }
-
-        const id = makeTestMessageId();
-        const author = {
-            ...currentUser.toJS(),
-            username: "VcChatNotifier Test"
-        } as MessageJSON["author"];
-        const message: MessageJSON = {
-            attachments: [],
-            author,
-            channel_id: channel.id,
-            components: [],
-            content: "VcChatNotifier local test notification",
-            edited_timestamp: "",
-            embeds: [],
-            flags: 0 as MessageFlags,
-            guild_id: channel.guild_id,
-            id,
-            loggingName: null,
-            member: undefined,
-            mention_everyone: false,
-            mention_roles: [],
-            mentions: [],
-            message_reference: undefined,
-            nonce: undefined,
-            pinned: false,
-            referenced_message: undefined,
-            state: "SENT",
-            timestamp: new Date().toISOString(),
-            tts: false,
-            type: MessageType.DEFAULT
-        };
-
-        localTestMessageIds.add(id);
-        pendingTestMessage = { channelId: channel.id, id };
-        FluxDispatcher.dispatch({ type: "MESSAGE_CREATE", message, optimistic: false });
-
-        if (cleanupTestTimer) clearTimeout(cleanupTestTimer);
-        cleanupTestTimer = setTimeout(() => removeTestMessage(), 8_000);
-    } catch {
-        removeTestMessage();
-        showNotice("The local test could not use Discord's notification path.", "critical");
-    }
-}
-
-function removeTestMessage() {
-    const pending = pendingTestMessage;
-    pendingTestMessage = undefined;
-    cleanupTestTimer = undefined;
-    if (!pending) return;
-
-    try {
-        FluxDispatcher.dispatch({ type: "MESSAGE_DELETE", channelId: pending.channelId, id: pending.id });
-    } catch {
-        // The synthetic message is local only; cleanup failure must not break Discord.
-    } finally {
-        localTestMessageIds.delete(pending.id);
-    }
+    if (timer) clearTimeout(timer);
+    preview?.close();
+    preview = undefined;
+    timer = setTimeout(deliverPreview, 10_000);
+    showToast({ text: "Test scheduled. Switch to your game or desktop.", variant: "success" });
 }
 
 export default definePlugin({
     name: "VcChatNotifier",
-    description: "Routes connected voice channel chat and priority people through Discord's own message notification decision.",
-    authors: [Devs.Ven],
+    description: "Notify for your connected voice chat and priority people, even in muted servers.",
+    authors: [{ name: "VcChatNotifier", id: 0n }],
     tags: ["Notifications", "Voice"],
     settings,
 
     patches: [
+        // The desktop and game overlay handlers both call this predicate.
+        // Allow only the selected messages through the early mute/selection
+        // checks. Return after native safety checks, before the DM/guild split.
         {
-            find: "if(S.A.isMuted(l.id))return!1;",
+            find: ".SUPPRESS_NOTIFICATIONS))return!1",
+            group: true,
+            replacement: [
+                {
+                    match: /\.SUPPRESS_NOTIFICATIONS\)\)return!1;/,
+                    replace: "$&const vcChatForce=$self.shouldForceNotification(arguments[0],arguments[1]);"
+                },
+                {
+                    match: /ignoreStatus:\i,ignoreSameUser:\i\.\i\.SELF_MENTIONABLE_SYSTEM/,
+                    replace: "ignoreNoMessagesSetting:vcChatForce,$&"
+                },
+                {
+                    match: /(\.isMessageRequest\(\i\)\|\|)(!\i&&\i\(\i\.id\))/,
+                    replace: "$1!vcChatForce&&$2"
+                },
+                {
+                    match: /if\(\i\.\i\.has\(\i\.type\)\)\{if\(\i\.\i\.isMuted\(\i\.id\)\)return!1;/,
+                    replace: "if(vcChatForce)return!0;$&"
+                }
+            ]
+        },
+        // Expose the existing overlay text queue only for a local preview.
+        {
+            find: "getMostRecentNotificationChannelId(){",
             replacement: {
-                match: /if\((\i\.\i\.isMuted)\((\i)\.id\)\)return!1;/,
-                replace: "if($self.shouldForceNotification(arguments[0],arguments[1]))return!0;if($1($2.id))return!1;"
+                match: /getMostRecentNotificationChannelId\(\)\{(?=.{0,10000}?;(\i)\(\i,\{type:(\i\.\i\.TEXT),channelId:\i\.id,expirationExternallyManaged:!0,messageType:\i\.type\}\))/,
+                replace: "vcChatNotifierPreview(vcProps){$1(vcProps,{type:$2,messageType:0});this.emitChange()}$&"
             }
         }
     ],
 
-    contextMenus: {
-        "user-context": userContextMenu
-    },
+    contextMenus: { "user-context": userContextMenu },
 
     settingsAboutComponent: () => (
-        <Button onClick={queueTestNotification}>
-            Test notification in 10 seconds
-        </Button>
+        <Button onClick={queueTestNotification}>Test notification in 10 seconds</Button>
     ),
 
     shouldForceNotification(message: MessageJSON, channelId: string) {
         try {
-            const currentUser = UserStore.getCurrentUser();
+            const { author } = message;
+            if (!author?.id || !channelId || message.channel_id !== channelId) return false;
+            if (message.type !== MessageType.DEFAULT && message.type !== MessageType.REPLY) return false;
+            if (message.edited_timestamp || (message.flags & MessageFlags.SUPPRESS_NOTIFICATIONS)) return false;
             const channel = ChannelStore.getChannel(channelId);
-            const authorId = message.author?.id;
-            const isLocalTest = localTestMessageIds.has(message.id);
-            if (!channel || !authorId || (!isLocalTest && authorId === currentUser.id)) return false;
-            if (settings.store.ignoreBots && UserStore.getUser(authorId)?.bot) return false;
-            if (message.type !== MessageType.DEFAULT) return false;
-            if (message.edited_timestamp) return false;
-            if ((message.flags & MessageFlags.SUPPRESS_NOTIFICATIONS) !== 0) return false;
-            if (RelationshipStore.isBlockedOrIgnored(authorId)) return false;
-            if (PresenceStore.getStatus(currentUser.id) === "dnd") return false;
-            if (StreamerModeStore.enabled && StreamerModeStore.disableNotifications) return false;
-            if (settings.store.onlyWhenDiscordUnfocused && WindowStore.isFocused()) return false;
-
-            if (isLocalTest) return channel.guild_id != null;
-
-            const isPriorityPerson = settings.store.priorityPeople && getPriorityUserIds().has(authorId);
-            const voiceChannelId = VoiceStateStore.getVoiceStateForUser(currentUser.id)?.channelId;
-            const isConnectedVoiceChat = settings.store.connectedVoiceChat
-                && channel.isGuildVocal()
-                && voiceChannelId === channel.id;
-
-            return channel.guild_id != null && (isPriorityPerson || isConnectedVoiceChat);
+            if (!channel?.guild_id || author.id === UserStore.getCurrentUser().id) return false;
+            const options = settings.store;
+            const voice = options.connectedVoiceChat && SelectedChannelStore.getVoiceChannelId() === channelId && channel.isGuildVocal();
+            if (!voice && !(options.priorityPeople && getPriorityUserIds().has(author.id))) return false;
+            if (options.ignoreBots && (("bot" in author && author.bot) || UserStore.getUser(author.id)?.bot)) return false;
+            if (RelationshipStore.isBlockedOrIgnored(author.id) || RelationshipStore.isBlockedOrIgnoredForMessage(message)) return false;
+            return !suppressed();
         } catch {
             return false;
         }
     },
 
     stop() {
-        if (pendingTestTimer) clearTimeout(pendingTestTimer);
-        if (cleanupTestTimer) clearTimeout(cleanupTestTimer);
-        pendingTestTimer = undefined;
-        cleanupTestTimer = undefined;
-        removeTestMessage();
+        if (timer) clearTimeout(timer);
+        timer = undefined;
+        preview?.close();
+        preview = undefined;
     }
 });
