@@ -10,13 +10,13 @@ Mantén los servidores silenciados y recibe avisos del chat de tu canal de voz y
 
 Necesitas Discord Stable para Windows. El instalador incluye Vencord y el complemento. No necesitas Node.js, Git ni la terminal.
 
-1. Termina la llamada. Descarga y abre **VcChatNotifier-Setup.exe**.
-2. Pulsa **Install**. Discord se reiniciará si está abierto. Si estaba cerrado, ábrelo al terminar.
+1. Descarga y abre **VcChatNotifier-Setup.exe**. Termina la llamada. Haz clic derecho en Discord junto al reloj de Windows y elige **Quit Discord**.
+2. Pulsa **Install** cuando se activen los botones. Después abre Discord desde el menú Inicio.
 3. Entra en un canal de voz y cambia de chat o de juego. Puedes dejar el servidor silenciado.
 
-Se activa de forma predeterminada. Si lo habías desactivado, busca **VcChatNotifier** en **Vencord Settings → Plugins** y actívalo. El instalador cambia la versión activa de Vencord y conserva tus preferencias. Para conservar otros complementos personalizados, usa la [instalación manual](manual.md).
+El instalador conserva los ajustes y temas de tu perfil habitual. Si detecta otra versión personalizada, se detiene para protegerla. Sigue la [guía manual](manual.md). Si desactivaste el plugin, vuelve a activarlo en **Vencord Settings → Plugins**.
 
-Este instalador independiente no tiene firma digital. Descárgalo solo de este repositorio. Si ves un error 404, inicia sesión con una cuenta que tenga acceso al repositorio privado.
+Este instalador no tiene firma digital. Descárgalo solo desde este repositorio.
 
 ## Uso
 
@@ -28,4 +28,6 @@ El complemento respeta No molestar y el modo Streamer con avisos desactivados. O
 
 ## Actualizar o quitar
 
-Abre el instalador más reciente y elige **Update / repair**. El actualizador interno está desactivado. Para desactivar solo el complemento, usa **Plugins**. **Restore original Discord** quita Vencord y conserva los archivos y ajustes locales. Para recuperar otra versión, ejecuta su instalador.
+Cierra Discord desde la bandeja y abre el instalador más reciente. **Update / repair** actualiza la versión y ayuda a recuperar tu perfil habitual tras usar 0.1.0. **Uninstall this plugin** quita solo VcChatNotifier y mantiene Vencord, sus otros plugins y tus temas.
+
+**Atención.** **Restore original Discord** desconecta Vencord y deja todos sus complementos y temas fuera de uso. Antes de confirmar, usa **Backup & Restore** y guarda una copia de tus temas. Los archivos locales se conservan, pero podría ser difícil recuperarlo todo sin una copia. Abre Discord normalmente al terminar.

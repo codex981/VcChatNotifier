@@ -2,7 +2,9 @@
 
 ## Verified
 
-- Production and development builds, TypeScript and explicit plugin lint pass. The private GitHub workflow passed on the first routing fix.
+- Version 0.1.1 passed TypeScript, explicit plugin lint and production builds. All 179 standard plugin entries from the pinned Vencord build remain present.
+- On Windows, the actual 0.1.1 installer installed the bundle with Discord closed. On normal startup the original theme was visible and VcChatNotifier was enabled in the Plugins page. No additional settings directory was created in the new build.
+- The fixture passed fresh install, repeat installation, stock Vencord reuse, standalone fallback, plugin-only removal, legacy upgrade, custom-build protection, theme and preference preservation, and full restore.
 - Discord Stable loaded the plugin. Its desktop and game handlers call the same predicate. The old check was in the private-channel branch, after an earlier server suppression gate.
 - Patch Helper compiled the four grouped edits in one module and the local preview in one overlay module. The running predicate contained one plugin call and all four replacements matched once on this build. The overlay module can load on demand.
 - With Discord minimized and voice connected, the installed decision method accepted a simulated regular chat message and rejected silent, edited and system fixtures.
@@ -14,9 +16,9 @@
 
 ## Open
 
-- Setup has not been run against a separate live Discord installation. The owner confirmed their source build. The full [manual checklist](docs/manual.md#manual-acceptance-check) has no independent per-case live results.
+- Removal and full restore were tested on isolated fixtures only. The full [manual checklist](docs/manual.md#manual-acceptance-check) has no independent per-case live results.
 - Unopened and large servers can only notify when Discord delivers the event. No server-wide subscription or history request is made. Coverage on this account is unverified.
 
 ## Next step
 
-Test the packaged installer on a clean Windows x64 Discord Stable installation. Recheck both patch matches when Discord changes the notification modules.
+Recheck both patch matches when Discord changes the notification modules. Refresh pinned standalone assets when updating Vencord.

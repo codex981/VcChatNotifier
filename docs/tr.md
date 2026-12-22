@@ -10,13 +10,13 @@ Sunucular sessizde kalsın. Bağlı olduğun ses kanalının yazılı sohbetinde
 
 Windows için Discord Stable gerekir. Vencord ve eklenti kurulum dosyasına dahildir. Node.js veya Git yüklemen ya da komut yazman gerekmez.
 
-1. Görüşmeni bitir. **VcChatNotifier-Setup.exe** dosyasını indirip aç.
-2. **Install** düğmesine tıkla. Discord açıksa yeniden başlar. Kapalıysa kurulumdan sonra aç.
+1. **VcChatNotifier-Setup.exe** dosyasını indirip aç. Görüşmeni bitir. Saatin yanındaki Discord simgesine sağ tıkla ve **Quit Discord** seçeneğine bas.
+2. Düğmeler etkinleşince **Install** seçeneğine tıkla. Ardından Başlat menüsünden Discord’u aç.
 3. Bir ses kanalına katıl ve başka bir sohbete veya oyuna geç. Sunucunun sesini açmana gerek yok.
 
-Eklenti ilk kurulumda etkin olur. Daha önce kapattıysan **Vencord Settings → Plugins** altında **VcChatNotifier** seçeneğini aç. Kurulum mevcut Vencord sürümünü değiştirir ve tercihlerini korur. Diğer özel eklentilerini de kullanmak için [elle kurulum kılavuzunu](manual.md) izle.
+Kurulum olağan ayarlarını ve temalarını korur. Başka bir özel sürüm algılarsa kurulumu durdurur. Bu durumda [elle kurulum kılavuzunu](manual.md) izle. Eklentiyi daha önce kapattıysan **Vencord Settings → Plugins** bölümünden aç.
 
-Bu bağımsız kurulum dosyasının dijital imzası yoktur. Yalnızca bu depodan indir. 404 hatası alırsan özel depoya erişimi olan bir hesapla giriş yap.
+Bu dosya dijital imzalı değildir. Yalnızca bu depodan indir.
 
 ## Kullanım
 
@@ -28,4 +28,6 @@ Rahatsız Etmeyin ve bildirimlerin kapalı olduğu Yayıncı Modu dikkate alın�
 
 ## Güncelleme ve kaldırma
 
-Son kurulum dosyasını açıp **Update / repair** seçeneğine tıkla. Yerleşik güncelleme kapalıdır. Yalnızca eklentiyi kapatmak için **Plugins** bölümünü kullan. **Restore original Discord**, Vencord bağlantısını kaldırır ve yerel dosyalarla ayarları korur. Önceki sürüme dönmek için o sürümün kurulumunu tekrar çalıştır.
+Discord’u sistem tepsisinden kapat ve en son kurulum dosyasını aç. **Update / repair** sürümü günceller ve 0.1.0 sonrasında normal profiline dönmene yardımcı olur. **Uninstall this plugin** yalnızca VcChatNotifier’ı kaldırır. Vencord, diğer eklentiler ve temaların kalır.
+
+**Uyarı.** **Restore original Discord** Vencord bağlantısını kaldırır. Tüm eklenti ve temalara erişimin durur. Onaylamadan önce **Backup & Restore** ile yedek al ve temalarını kopyala. Yerel dosyalar kalsa da yedek olmadan her şeyi geri almak zor olabilir. Ardından Discord’u normal şekilde aç.

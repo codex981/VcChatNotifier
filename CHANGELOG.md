@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 - 2026-12-22
+
+- Require Discord to be fully closed while installing so the official CLI cannot relaunch it with a separate profile. Users start Discord normally afterward.
+- Add **Uninstall this plugin**. It returns to the standard Vencord installation or a verified standalone build when none was present.
+- Separate the full Discord restore behind a backup warning with No selected by default.
+- Refuse to replace other custom builds. Verify the standard plugin inventory, protect themes and preferences, and test upgrading from 0.1.0.
+- Update all eight guides for public downloads and the new installer controls.
+
 ## 0.1.0 - 2026-12-22
 
 - Ship an unsigned Windows x64 installer for Discord Stable. New installations start with the plugin enabled. Existing choices are preserved.

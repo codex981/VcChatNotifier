@@ -10,13 +10,13 @@ Lass deine Server stummgeschaltet. Du erhältst Hinweise für den Textchat deine
 
 Du brauchst Discord Stable für Windows. Vencord und das Plugin sind enthalten. Du brauchst weder Node.js noch Git oder ein Terminal.
 
-1. Beende deinen Anruf. Lade **VcChatNotifier-Setup.exe** herunter und öffne die Datei.
-2. Klicke auf **Install**. Wenn Discord läuft, wird es neu gestartet. Sonst öffne es nach der Installation.
+1. Lade **VcChatNotifier-Setup.exe** herunter und öffne die Datei. Beende deinen Anruf. Klicke mit der rechten Maustaste auf Discord neben der Uhr und wähle **Quit Discord**.
+2. Klicke auf **Install**, sobald die Schaltflächen aktiv sind. Öffne danach Discord über das Startmenü.
 3. Tritt einem Sprachkanal bei und wechsle in einen anderen Chat oder ins Spiel. Der Server kann stumm bleiben.
 
-Das Plugin ist beim ersten Start aktiv. Falls du es schon einmal ausgeschaltet hast, aktiviere **VcChatNotifier** unter **Vencord Settings → Plugins**. Das Setup wechselt zur mitgelieferten Vencord-Version und behält deine Einstellungen bei. Für weitere eigene Plugins nutze die [manuelle Installation](manual.md).
+Deine gewohnten Einstellungen und Themes bleiben erhalten. Das Setup schützt andere eigene Builds und bricht in diesem Fall ab. Nutze dann die [manuelle Installation](manual.md). Bereits deaktivierte Plugins kannst du unter **Vencord Settings → Plugins** einschalten.
 
-Das unabhängige Installationsprogramm ist nicht digital signiert. Lade es nur aus diesem Repository herunter. Melde dich bei Fehler 404 mit einem Konto an, das Zugriff auf das private Repository hat.
+Das Installationsprogramm ist nicht digital signiert. Lade es nur aus diesem Repository herunter.
 
 ## Verwendung
 
@@ -28,4 +28,6 @@ Das unabhängige Installationsprogramm ist nicht digital signiert. Lade es nur a
 
 ## Aktualisieren und entfernen
 
-Öffne das aktuelle Setup und wähle **Update / repair**. Die integrierte Aktualisierung ist deaktiviert. Unter **Plugins** kannst du nur das Plugin ausschalten. **Restore original Discord** entfernt Vencord und behält lokale Dateien und Einstellungen bei. Andere Vencord-Versionen kannst du mit deren Installationsprogramm wieder aktivieren.
+Beende Discord über den Infobereich und öffne das neueste Setup. **Update / repair** aktualisiert die Version und hilft nach Version 0.1.0, dein gewohntes Profil wieder zu verwenden. **Uninstall this plugin** entfernt nur VcChatNotifier. Vencord, die anderen Plugins und deine Themes bleiben erhalten.
+
+**Achtung.** **Restore original Discord** trennt Vencord von Discord. Alle Plugins und Themes sind dann deaktiviert. Erstelle vor der Bestätigung mit **Backup & Restore** eine Sicherung und kopiere deine Themes. Die lokalen Dateien bleiben erhalten, aber ohne Sicherung kann die Wiederherstellung schwierig sein. Starte Discord danach wie gewohnt.

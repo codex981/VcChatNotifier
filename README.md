@@ -12,13 +12,15 @@
 
 Use **Discord Stable for Windows x64**. The installer includes Vencord and VcChatNotifier. You don't need Git, Node.js, pnpm or a terminal.
 
-1. Finish your call. Click the blue download button and open **VcChatNotifier-Setup.exe**.
-2. Click **Install**. The official Vencord installer restarts Discord if it is running. Otherwise, open Discord when setup finishes.
-3. Join a voice channel. Keep the server muted and switch to a different chat or game. You are ready to receive alerts.
+1. Download **VcChatNotifier-Setup.exe** using the blue button. No GitHub account is required.
+2. Finish your call. Right-click Discord by the Windows clock and choose **Quit Discord**. The buttons unlock when Discord has fully closed.
+3. Open setup and click **Install**. When it finishes, open Discord normally from Start. Leave the server muted and join a voice channel.
 
-**Already use a custom build?** Setup switches Discord to the bundled build. Other custom plugins won't load in it. [Install from source](docs/manual.md) to keep them. Your existing Vencord preferences are preserved, including a previous decision to turn this plugin off. To turn it back on, open **User Settings → Vencord Settings → Plugins**, search for **VcChatNotifier** and enable it.
+**If your themes disappeared with v0.1.0**, quit Discord from the tray, run this version, choose **Update / repair** (or **Install**) and open Discord normally. The old installer could start Discord with a separate Vencord profile. This release keeps your usual profile. It leaves any separate profiles on disk without merging them.
 
-This is an independent, unsigned Windows installer. Only download it from this repository's releases. A **404** usually means you need to sign in with an account that has access to this private repository.
+If you disabled the plugin before, turn it back on under **User Settings → Vencord Settings → Plugins → VcChatNotifier**. Setup protects other custom builds by stopping before replacing them. Use the [manual guide](docs/manual.md) to add this plugin to an existing source build.
+
+This independent Windows installer is unsigned. Only download it from this repository's releases.
 
 ## Choose what reaches you
 
@@ -39,9 +41,18 @@ The plugin preserves Discord's normal alerts. It adds none for your own messages
 
 ## Update or remove
 
-- **Update or repair** by downloading the latest setup and opening it again. This build uses installer updates. The built-in Vencord updater is off.
-- **Disable only this plugin** in Vencord's Plugins page. Restart Discord if prompted.
-- **Restore original Discord** by opening setup again and choosing that option. This removes the active Vencord loader. To return to another Vencord build, run that build's installer. Setup leaves local settings and build files in place.
+Quit Discord from the tray first. Open the latest installer, choose one of the options below, then launch Discord normally.
+
+| Button | Effect |
+| --- | --- |
+| **Update / repair** | Update this packaged build. Its built-in Vencord updater is disabled. |
+| **Uninstall this plugin** | Remove only VcChatNotifier from the active build. Keep Vencord, other standard plugins, settings and themes. |
+| **Restore original Discord** | Disconnect Vencord entirely. All plugins, themes and custom CSS become unavailable in Discord. |
+
+> [!WARNING]
+> Before a full restore, use **Vencord Settings → Backup & Restore** and keep a separate copy of your local theme files. The installer leaves local data on disk, but recovering all customizations without a backup may be difficult. The confirmation defaults to **No**.
+
+To pause notifications without uninstalling anything, switch off the plugin in **Plugins** and restart when prompted.
 
 [Manual install and troubleshooting](docs/manual.md) · [How setup works](installer/README.md) · [Changelog](CHANGELOG.md) · [GPL-3.0-or-later](LICENSE)
 

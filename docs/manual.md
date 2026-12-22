@@ -6,7 +6,7 @@ Choose this route to keep other custom plugins, work on the code or use your own
 
 ## Install on Windows
 
-You need **Discord for Windows** and a GitHub account with access to [this private repository](https://github.com/codex981/VcChatNotifier). Open that link while signed in. If you see **404**, ask the owner for access first.
+Use **Discord for Windows**. The source code and Windows installer are publicly available.
 
 **Already using a copy of Vencord that you built from source?** Open its folder and skip to step 3. If you used the standard Vencord installer, start at step 1. Back up your settings in **Vencord → Backup & Restore** first.
 
@@ -33,7 +33,7 @@ If you skipped steps 1 and 2, open the Vencord folder containing **package.json*
 git clone https://github.com/codex981/VcChatNotifier.git src\userplugins\vcChatNotifier
 ```
 
-If a browser opens, sign in to GitHub and return to the command window. In File Explorer, open **Vencord → src → userplugins → vcChatNotifier** and check for **index.tsx**. If you already had that file before this step, use [Update](#update) instead.
+In File Explorer, open **Vencord → src → userplugins → vcChatNotifier** and check for **index.tsx**. If you already had that file before this step, use [Update](#update) instead.
 
 ### 4. Build and connect it to Discord
 
@@ -124,7 +124,7 @@ Reopen Discord after the build finishes. If Discord has removed Vencord during a
 ## Uninstall
 
 1. Disable **VcChatNotifier** in Vencord settings and fully quit Discord.
-2. Remove the `src/userplugins/vcChatNotifier` folder.
+2. Move only the `src/userplugins/vcChatNotifier` folder outside your Vencord checkout. Leave other plugins in place.
 3. From the Vencord folder, run `pnpm build` and `pnpm inject` to reinstall Vencord without the plugin.
 
-To remove Vencord itself, use `pnpm uninject` from its folder. Plugin settings and priority IDs are stored in Vencord settings and are not part of this repository.
+Before removing Vencord itself, export a backup and copy your themes. All Vencord customizations will become unavailable in Discord. For full removal, use `pnpm uninject` from its folder. Plugin settings and priority IDs are stored in Vencord settings and are not part of this repository.
