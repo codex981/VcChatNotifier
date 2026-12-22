@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Run from this plugin's checkout under Vencord/src/userplugins on Windows x64.
-param([Parameter(Mandatory = $true)][string]$OutputDirectory)
+param([Parameter(Mandatory = $true)][string]$OutputDirectory, [string]$StockDirectory)
 $ErrorActionPreference = 'Stop'
 $plugin = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $vencord = [IO.Path]::GetFullPath((Join-Path $plugin '..\..\..'))
@@ -28,6 +28,32 @@ if (!(Test-Path -LiteralPath $cli)) {
 }
 if ((Get-FileHash $cli -Algorithm SHA256).Hash -ne $cliHash) { throw 'Unexpected Vencord Installer hash.' }
 
+# Pin official standalone Vencord assets so plugin-only removal also works offline.
+$stockHashes = @{
+    'patcher.js' = '1B26D9BA0FE4CFCE0EEE4CE390832C9D2FD4404D2A051483E745EB1CB9218D5D'
+    'patcher.js.LEGAL.txt' = 'B21F988EB9C00FA6E420A69070D76B9371760E329F0D22021279476C5B64212F'
+    'patcher.js.map' = '5F651D7763CA965D5B9EBE72AE1CCF52D8C7B77EDBB135C86AFDF363DD49CAAF'
+    'preload.js' = '9AAD4119B4FDE869350BE82503AB69D25758BA5AC13AFE57A3BAD447369FBCE6'
+    'preload.js.map' = '5E734A3CBCC7BA614BCEBB4ACFC8D42B8F74C82A8FC2B4BCAFFD151DD8F51CED'
+    'renderer.css' = '14F0F585B4F496178D9F704543B87868A1A7E8BC358516C5707937BBC2FED1B5'
+    'renderer.css.map' = 'F502A22F590EB53D142A1CB84E64854D453979A4AC77CC35B1B52D4E6A383DDA'
+    'renderer.js' = 'C01D4F0A18D9CBEB83CB3888403A0A2836E2FA15438D7C95D70C1AA93782DB2A'
+    'renderer.js.LEGAL.txt' = '45EFF05ED5011021938F095940A157FF5FC21CE82BE518EAE3C835A7F017BCC7'
+    'renderer.js.map' = 'EBEC55F48DFE5D66822C3A3C2F7B938FD4B8B077C8E5D21136347FCDE2F73CD5'
+}
+if (!$StockDirectory) {
+    $StockDirectory = Join-Path $stage 'stock'
+    [void][IO.Directory]::CreateDirectory($StockDirectory)
+    foreach ($file in $stockHashes.Keys) {
+        Invoke-WebRequest -UseBasicParsing "https://github.com/Vendicated/Vencord/releases/download/devbuild/$file" -OutFile (Join-Path $StockDirectory $file)
+    }
+}
+foreach ($file in $stockHashes.Keys) {
+    if ((Get-FileHash -LiteralPath (Join-Path $StockDirectory $file) -Algorithm SHA256).Hash -ne $stockHashes[$file]) {
+        throw "Unexpected official build asset $file. Review upstream before changing the pinned revision."
+    }
+}
+
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive = Join-Path $stage 'payload.zip'
 $exe = Join-Path $out 'VcChatNotifier-Setup.exe'
@@ -46,6 +72,14 @@ try {
     }
     $files = @('patcher.js','patcher.js.map','patcher.js.LEGAL.txt','preload.js','preload.js.map',
         'renderer.js','renderer.js.map','renderer.js.LEGAL.txt','renderer.css','renderer.css.map')
+    $stockRenderer = [IO.File]::ReadAllText((Join-Path $StockDirectory 'renderer.js'))
+    $core = [regex]::Matches($stockRenderer, 'folderName:"[^"]+",userPlugin:!1')
+    if ($core.Count -eq 0) { throw 'Stock plugin inventory is unavailable.' }
+    foreach ($m in $core) {
+        if (!$renderer.Contains($m.Value)) { throw 'Missing a standard plugin.' }
+    }
+    if ([regex]::Matches($renderer, 'userPlugin:!0').Count -ne 1) { throw 'Unexpected userplugin inventory.' }
+    Write-Host "Confirmed all $($core.Count) standard plugins in packaged build."
     $zip = [IO.Compression.ZipFile]::Open($archive, 'Create')
     try {
         foreach ($name in $files) {
@@ -54,6 +88,7 @@ try {
                 throw "Local user path found in $name"
             }
             [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $path, $name)
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $StockDirectory $name), "stock-$name")
         }
         [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $cli, 'VencordInstallerCli.exe')
         [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $plugin 'LICENSE'), 'LICENSE')
@@ -77,11 +112,11 @@ $info.Arguments = '--self-test'
 $info.UseShellExecute = $false
 $info.CreateNoWindow = $true
 $info.RedirectStandardError = $true
-$info.EnvironmentVariables['TEMP'] = $stage
-$info.EnvironmentVariables['TMP'] = $stage
+$info.EnvironmentVariables['TEMP'] = $out
+$info.EnvironmentVariables['TMP'] = $out
 $proc = [Diagnostics.Process]::Start($info)
 $message = $proc.StandardError.ReadToEnd()
 $proc.WaitForExit()
 if ($proc.ExitCode -ne 0) { throw "Self-test failed. $message" }
-Write-Host 'Setup passed install, repeat install, backup and restore on the isolated fixture.'
+Write-Host 'Setup passed fresh install, update, profile preservation, plugin-only removal, stock reuse, custom-build protection and full restore.'
 Get-FileHash $exe -Algorithm SHA256
