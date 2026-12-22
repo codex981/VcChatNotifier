@@ -252,6 +252,8 @@ function queueTestNotification() {
 
 export default definePlugin({
     name: "VcChatNotifier",
+    // Vencord applies this only when no saved plugin preference exists.
+    enabledByDefault: true,
     description: "Notify for your connected voice chat and priority people, even in muted servers.",
     authors: [{ name: "VcChatNotifier", id: 0n }],
     tags: ["Notifications", "Voice"],
