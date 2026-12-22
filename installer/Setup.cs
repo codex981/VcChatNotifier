@@ -2,8 +2,6 @@
 // A per-user wrapper around the unmodified official Vencord Installer CLI.
 using System;
 using System.Diagnostics;
-using System.Drawing;
-using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -12,20 +10,17 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("VcChatNotifier Setup")]
 [assembly: AssemblyProduct("VcChatNotifier")]
-[assembly: AssemblyVersion("0.1.1.0")]
+[assembly: AssemblyVersion("0.1.2.0")]
 
-internal static class Setup
+internal static partial class Setup
 {
     const string Cli = "VencordInstallerCli.exe";
     const string CliHash = "289B1EE0131F7FC07F335B00113C5A88086E0F6039670F068F0580257A18AD48";
-    const string Title = "VcChatNotifier 0.1.1";
-    static readonly bool Arabic = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
-    static string L(string en, string ar) { return Arabic ? ar : en; }
+    const string Title = "VcChatNotifier 0.1.2";
 
     static string Hash(Stream input)
     {
@@ -36,6 +31,17 @@ internal static class Setup
     static string FileHash(string path)
     {
         using (var input = File.OpenRead(path)) return Hash(input);
+    }
+
+    sealed class SetupProblem : InvalidOperationException
+    {
+        public readonly Msg Key;
+        public SetupProblem(Msg key) : base(Current[key]) { Key = key; }
+    }
+
+    static void Require(bool ok, Msg key)
+    {
+        if (!ok) throw new SetupProblem(key);
     }
 
     static void Require(bool ok, string message)
@@ -55,11 +61,11 @@ internal static class Setup
     static string Loader(string resources)
     {
         var main = Path.Combine(resources, "app.asar");
-        Require(File.Exists(main), L("Discord's app.asar is missing. Repair Discord first.", "أصلح تثبيت Discord أولاً."));
+        Require(File.Exists(main), Msg.Missing);
         if (!File.Exists(Path.Combine(resources, "_app.asar"))) return "";
-        Require(new FileInfo(main).Length < 16384, "Unrecognized Discord modification. Restore the original client first.");
+        Require(new FileInfo(main).Length < 16384, Msg.Custom);
         string code = Encoding.UTF8.GetString(File.ReadAllBytes(main)).Replace(@"\\", @"\").Replace('/', '\\');
-        Require(code.Contains("patcher.js"), "Unrecognized Discord modification. Restore the original client first.");
+        Require(code.Contains("patcher.js"), Msg.Custom);
         return code.Replace(@"\u0026", "&").Replace(@"\u003c", "<").Replace(@"\u003e", ">");
     }
 
@@ -68,7 +74,7 @@ internal static class Setup
         using (var bytes = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"))
         {
             string digest = Hash(bytes);
-            Require(digest == Package.Hash, "Damaged installer. Download it again from Releases.");
+            Require(digest == Package.Hash, Msg.Damaged);
             bytes.Position = 0;
             string root = stock ? Path.Combine(home, "Vencord", Guid.NewGuid().ToString("N"))
                 : Path.Combine(home, digest.Substring(0, 16));
@@ -78,25 +84,25 @@ internal static class Setup
                 foreach (var item in zip.Entries)
                 {
                     Require(item.Name == item.FullName && item.Name != "." && item.Name != ".." &&
-                        item.Name.IndexOfAny(Path.GetInvalidFileNameChars()) == -1, "Unexpected file in package.");
+                        item.Name.IndexOfAny(Path.GetInvalidFileNameChars()) == -1, Msg.Damaged);
                     bool baseAsset = item.Name.StartsWith("stock-", StringComparison.Ordinal);
                     if (stock != baseAsset && item.Name != "LICENSE") continue;
                     string name = baseAsset ? item.Name.Substring(6) : item.Name;
                     string file = Path.Combine(name == Cli ? root : Path.Combine(root, "dist"), name);
                     string expected;
                     using (var stream = item.Open()) expected = Hash(stream);
-                    if (item.Name == Cli) Require(expected == CliHash, "Unexpected Vencord Installer version.");
+                    if (item.Name == Cli) Require(expected == CliHash, Msg.Damaged);
                     if (!File.Exists(file))
                     {
                         using (var dest = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                         using (var stream = item.Open()) stream.CopyTo(dest);
                     }
-                    Require(FileHash(file) == expected, "File verification failed for " + item.Name);
+                    Require(FileHash(file) == expected, Msg.Damaged);
                 }
             }
-            if (!stock) Require(FileHash(Path.Combine(root, Cli)) == CliHash, "Installer verification failed.");
+            if (!stock) Require(FileHash(Path.Combine(root, Cli)) == CliHash, Msg.Damaged);
             foreach (string name in new[] { "patcher.js", "renderer.js", "preload.js", "renderer.css" })
-                Require(File.Exists(Path.Combine(root, "dist", name)), "Incomplete Vencord package.");
+                Require(File.Exists(Path.Combine(root, "dist", name)), Msg.Damaged);
             return root;
         }
     }
@@ -141,8 +147,7 @@ internal static class Setup
         var original = Regex.Matches(previous, "folderName:\"[^\"]+\",userPlugin:!1");
         Require(original.Count > 0 && original.Count == Regex.Matches(previous, "userPlugin:!1").Count &&
             original.Cast<Match>().All(entry => packaged.Contains(entry.Value)),
-            L("This build would omit existing plugins. Use the manual installation guide.",
-              "هذه النسخة لا تشمل كل إضافاتك. استخدم دليل التثبيت اليدوي."));
+            Msg.Custom);
     }
 
     static bool Running()
@@ -154,8 +159,80 @@ internal static class Setup
 
     static void CheckClosed(bool running)
     {
-        Require(!running, L("Quit Discord from the system tray, then retry.",
-            "أغلق Discord من أيقونته بجوار الساعة ثم أعد المحاولة."));
+        Require(!running, Msg.CloseFailed);
+    }
+
+    static bool StableExecutable(string discord, string file)
+    {
+        if (String.IsNullOrEmpty(file)) return false;
+        string folder = Path.GetDirectoryName(file);
+        return String.Equals(Path.GetFileName(file), "Discord.exe", StringComparison.OrdinalIgnoreCase)
+            && Regex.IsMatch(Path.GetFileName(folder), @"^app-[0-9]+(\.[0-9]+)+$")
+            && String.Equals(Path.GetDirectoryName(folder), discord, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // A process name alone is never enough. Check the path and Windows session
+    // before the graceful close and again before any forced exit.
+    static void StopClients(Process[] clients, Func<string, bool> allowed, int graceMs)
+    {
+        int session;
+        using (var current = Process.GetCurrentProcess()) session = current.SessionId;
+        Func<Process, bool> verified = p =>
+        {
+            if (p.HasExited) return false;
+            try { return p.SessionId == session && allowed(p.MainModule.FileName); }
+            catch (System.ComponentModel.Win32Exception) { if (p.HasExited) return false; throw; }
+            catch (InvalidOperationException) { if (p.HasExited) return false; throw; }
+        };
+
+        foreach (var p in clients)
+            if (verified(p) && p.MainWindowHandle != IntPtr.Zero) p.CloseMainWindow();
+
+        var watch = Stopwatch.StartNew();
+        while (watch.ElapsedMilliseconds < graceMs && clients.Any(p => !p.HasExited))
+            Thread.Sleep(100);
+
+        foreach (var p in clients)
+        {
+            if (!verified(p)) continue;
+            try { p.Kill(); }
+            catch (InvalidOperationException) { if (!p.HasExited) throw; }
+            catch (System.ComponentModel.Win32Exception) { if (!p.HasExited) throw; }
+        }
+        foreach (var p in clients)
+            if (verified(p)) Require(p.WaitForExit(4000), Msg.CloseFailed);
+    }
+
+    static void CloseApprovedDiscord(string discord)
+    {
+        var clients = Process.GetProcessesByName("Discord");
+        try
+        {
+            StopClients(clients, file => StableExecutable(discord, file), 5000);
+            CheckClosed(Running());
+        }
+        catch (Exception) { throw new SetupProblem(Msg.CloseFailed); }
+        finally { foreach (var p in clients) p.Dispose(); }
+    }
+
+    // The only process stopped in this test is our own short-lived child.
+    static void TestShutdown()
+    {
+        const string root = @"C:\Fixture\Discord";
+        Require(StableExecutable(root, root + @"\app-1.0.9275\Discord.exe"), "Stable client not recognized.");
+        foreach (var file in new[] { @"C:\Fixture\DiscordPTB\app-1.0.1\Discord.exe",
+            root + @"\app-1.0.1\Other.exe", root + @"\unrelated\Discord.exe",
+            root + @"\app-1.0.1\subdir\Discord.exe" })
+            Require(!StableExecutable(root, file), "Unsafe shutdown target.");
+        string self = Assembly.GetExecutingAssembly().Location;
+        var start = new ProcessStartInfo(self, "--self-test-wait") { UseShellExecute = false, CreateNoWindow = true };
+        using (var child = Process.Start(start))
+        {
+            StopClients(new[] { child }, file => StableExecutable(root, file), 0);
+            Require(!child.HasExited, "An unrelated executable was closed.");
+            StopClients(new[] { child }, file => String.Equals(file, self, StringComparison.OrdinalIgnoreCase), 150);
+            Require(child.WaitForExit(3000), "The test child did not exit.");
+        }
     }
 
     static void InvokeCli(string root, string target, string discord, bool restore, bool fixture)
@@ -176,28 +253,27 @@ internal static class Setup
         using (var p = Process.Start(start))
         {
             p.WaitForExit();
-            Require(p.ExitCode == 0, L("Vencord Installer failed. Quit Discord from the tray and retry.",
-                "فشل التثبيت. أغلق Discord من جوار الساعة ثم أعد المحاولة."));
+            Require(p.ExitCode == 0, Msg.Failed);
         }
         var resources = Resources(discord);
         if (restore)
-            Require(Loader(resources) == "", "Could not verify full removal.");
+            Require(Loader(resources) == "", Msg.Verify);
         else
-            Require(PointsTo(Loader(resources), target), "Could not verify the new Vencord path.");
+            Require(PointsTo(Loader(resources), target), Msg.Verify);
     }
 
-    static void Apply(string home, string standard, string discord, Action action, bool fixture)
+    static void Apply(string home, string standard, string discord, Action action, bool fixture, State? expectedState = null)
     {
         if (!fixture) CheckClosed(Running());
         string resources = Resources(discord);
-        Require(resources != null, "Discord Stable was not found.");
+        Require(resources != null, Msg.Missing);
         State state = Detect(resources, home, standard);
-        Require(state != State.Custom, L("Existing custom build protected. Use the manual guide.",
-            "نسخة Vencord المخصصة محمية. استخدم دليل التثبيت اليدوي."));
-        Require(action != Action.RemovePlugin || state == State.Plugin, "No managed plugin found.");
-        Require(action != Action.RestoreDiscord || state != State.Plain, "Discord is already unmodified.");
+        Require(!expectedState.HasValue || state == expectedState.Value, Msg.Changed);
+        Require(state != State.Custom, Msg.Custom);
+        Require(action != Action.RemovePlugin || state == State.Plugin, Msg.Changed);
+        Require(action != Action.RestoreDiscord || state != State.Plain, Msg.Changed);
         bool standardAvailable = IsStock(standard);
-        Require(state != State.Standard || standardAvailable, "Unrecognized Vencord build. Setup made no changes.");
+        Require(state != State.Standard || standardAvailable, Msg.Custom);
         string root = Unpack(home);
         string target = root;
         if (action == Action.RemovePlugin)
@@ -205,7 +281,7 @@ internal static class Setup
             // Keep the original stock installation, including its updater. For a
             // fresh install or legacy 0.1.0, there might be no prior Vencord.
             target = standardAvailable ? standard : Unpack(home, true);
-            Require(IsStock(target), "No verified standalone Vencord build is available.");
+            Require(IsStock(target), Msg.Damaged);
             CheckInventory(root, target);
         }
         else if (action == Action.Install)
@@ -215,7 +291,7 @@ internal static class Setup
             {
                 string fallback = Directory.GetDirectories(Path.Combine(home, "Vencord"))
                     .Single(dir => PointsTo(Loader(resources), dir));
-                Require(IsStock(fallback), "Modified standalone build. Use the manual guide.");
+                Require(IsStock(fallback), Msg.Custom);
                 CheckInventory(fallback, root);
             }
         }
@@ -283,93 +359,15 @@ internal static class Setup
         finally { Directory.Delete(dir, true); }
     }
 
-    static void Window(string home, string discord)
-    {
-        var resources = Resources(discord);
-        Require(resources != null && File.Exists(Path.Combine(Path.GetDirectoryName(resources), "Discord.exe")),
-            L("Install Discord Stable for Windows and run it once before setup.",
-                "ثبّت Discord Stable لويندوز وافتحه مرة واحدة قبل التثبيت."));
-        string standard = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Vencord");
-        State state = Detect(resources, home, standard);
-        Require(state != State.Custom, L("Your custom Vencord build was left intact. Use the manual installation guide.",
-            "تركنا نسختك المخصّصة كما هي. استخدم دليل التثبيت اليدوي للحفاظ على إضافاتك."));
-        bool ours = state == State.Plugin;
-        var form = new Form {
-            Text = Title, StartPosition = FormStartPosition.CenterScreen,
-            Font = new Font("Segoe UI", 10), ClientSize = new Size(514, 352),
-            BackColor = Color.White, FormBorderStyle = FormBorderStyle.FixedDialog,
-            MaximizeBox = false, AutoScaleMode = AutoScaleMode.Dpi,
-            RightToLeft = Arabic ? RightToLeft.Yes : RightToLeft.No, RightToLeftLayout = Arabic
-        };
-        var heading = new Label { Text = "VcChatNotifier", Font = new Font("Segoe UI", 18, FontStyle.Bold),
-            ForeColor = Color.FromArgb(69, 80, 200), Bounds = new Rectangle(24, 16, 458, 45) };
-        var info = new Label { Bounds = new Rectangle(26, 66, 462, 90) };
-        var go = new Button { Bounds = new Rectangle(26, 161, 462, 45), BackColor = Color.FromArgb(69, 80, 200),
-            ForeColor = Color.White, FlatStyle = FlatStyle.Flat,
-            Text = ours ? L("Update / repair", "تحديث أو إصلاح") : L("Install", "تثبيت") };
-        var remove = new Button { Bounds = new Rectangle(26, 215, 462, 44), Visible = ours,
-            Text = L("Uninstall this plugin", "إزالة هذه الإضافة فقط") };
-        var undo = new Button { Bounds = new Rectangle(26, 269, 462, 44), Visible = state != State.Plain,
-            ForeColor = Color.FromArgb(163, 37, 49),
-            Text = L("Restore original Discord", "استعادة Discord الأصلي") };
-        var timer = new System.Windows.Forms.Timer { Interval = 900 };
-        EventHandler refresh = (s, e) => {
-            bool running = Running();
-            go.Enabled = remove.Enabled = undo.Enabled = !running;
-            info.Text = running
-                ? L("Right-click Discord near the Windows clock and select Quit Discord. Leave this window open. The buttons will unlock automatically.",
-                    "انقر بزر الفأرة الأيمن على Discord بجوار الساعة واختر Quit Discord. ستُفعّل الأزرار تلقائيًا بعد إغلاقه.")
-                : L("Your settings and themes stay in place. Uninstall this plugin keeps Vencord. Restore original Discord removes Vencord too.",
-                    "تبقى إعداداتك وثيماتك محفوظة. إزالة الإضافة فقط تُبقي Vencord. استعادة Discord الأصلي تزيل Vencord أيضًا.");
-        };
-        timer.Tick += refresh;
-        refresh(null, EventArgs.Empty);
-        timer.Start();
-        bool busy = false;
-        form.FormClosing += (s, e) => { if (busy) e.Cancel = true; };
-        EventHandler run = async (s, e) => {
-            Action action = s == undo ? Action.RestoreDiscord : s == remove ? Action.RemovePlugin : Action.Install;
-            if (action == Action.RestoreDiscord && MessageBox.Show(form,
-                    L("Warning: back up Vencord first.\n\nYou will lose access to ALL Vencord plugins, themes, settings and custom CSS in Discord. Setup leaves their files on disk, but without a backup you may be unable to recover your customizations.\n\nChoose No, then use Vencord Settings → Backup & Restore in Discord. To remove only VcChatNotifier, choose Uninstall this plugin instead.\n\nRestore original Discord anyway?",
-                      "تحذير: انسخ إعدادات Vencord احتياطيًا أولًا.\n\nستفقد الوصول إلى جميع إضافات Vencord وثيماته وإعداداته وتخصيصات CSS داخل Discord. تبقى الملفات على الجهاز، لكن قد يتعذر استرجاع تخصيصاتك دون نسخة احتياطية.\n\nاختر «لا» ثم افتح Backup & Restore من إعدادات Vencord في Discord. إذا أردت إزالة VcChatNotifier وحدها فاختر «إزالة هذه الإضافة فقط».\n\nهل تريد استعادة Discord الأصلي رغم ذلك؟"),
-                    Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2, Arabic ? MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign : (MessageBoxOptions)0) != DialogResult.Yes) return;
-            timer.Stop();
-            go.Enabled = remove.Enabled = undo.Enabled = false;
-            busy = true;
-            info.Text = L("Keep Discord closed while setup finishes.", "أبقِ Discord مغلقًا حتى انتهاء العملية.");
-            try
-            {
-                await Task.Run(() => Apply(home, standard, discord, action, false));
-                info.Text = action == Action.RestoreDiscord ? L("Original Discord restored. Open Discord normally.", "تمت استعادة Discord الأصلي. افتحه كالمعتاد.") :
-                    action == Action.RemovePlugin ? L("VcChatNotifier removed. Vencord is still installed. Open Discord normally.",
-                    "أُزيلت الإضافة فقط. بقي Vencord مثبتًا. افتح Discord كالمعتاد.") :
-                    L("Installed. Open Discord normally to use your usual settings and themes.",
-                    "تم التثبيت. افتح Discord كالمعتاد لاستخدام إعداداتك وثيماتك.");
-            }
-            catch (Exception ex) { info.Text = ex.Message; }
-            finally
-            {
-                busy = false;
-                go.Visible = remove.Visible = undo.Visible = false;
-                var close = new Button { Bounds = go.Bounds, Text = L("Close", "إغلاق") };
-                close.Click += (sender, args) => form.Close();
-                form.Controls.Add(close);
-            }
-        };
-        go.Click += run;
-        remove.Click += run;
-        undo.Click += run;
-        form.Controls.AddRange(new Control[] { heading, info, go, remove, undo });
-        try { Application.Run(form); } finally { timer.Dispose(); }
-    }
-
     [STAThread]
     static int Main(string[] args)
     {
         bool test = args.Length == 1 && args[0] == "--self-test";
         try
         {
-            if (test) { Test(); return 0; }
+            LoadLanguages();
+            if (args.Length == 1 && args[0] == "--self-test-wait") { Thread.Sleep(12000); return 0; }
+            if (test) { TestLanguages(); TestShutdown(); Test(); return 0; }
             bool install = args.Length == 1 && args[0] == "--install";
             if (args.Length != 0 && !install) return 2;
             Application.EnableVisualStyles();
@@ -384,7 +382,7 @@ internal static class Setup
                 {
                     string resources = Resources(discord);
                     Require(resources != null && File.Exists(Path.Combine(Path.GetDirectoryName(resources), "Discord.exe")),
-                        "Discord Stable is missing.");
+                        Msg.Missing);
                     Apply(home, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Vencord"),
                         discord, Action.Install, false);
                 }
@@ -396,7 +394,7 @@ internal static class Setup
         catch (Exception ex)
         {
             if (args.Length > 0) Console.Error.WriteLine(ex.Message);
-            else MessageBox.Show(ex.Message, Title, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            else MessageBox.Show(Current[ErrorKey(ex)], Title, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
     }

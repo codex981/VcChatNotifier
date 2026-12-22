@@ -104,7 +104,7 @@ try {
 $hash = (Get-FileHash $archive -Algorithm SHA256).Hash
 $meta = Join-Path $stage 'Package.cs'
 [IO.File]::WriteAllText($meta, ('internal static class Package { internal const string Hash = "' + $hash + '"; }'))
-& $compiler /nologo /target:winexe /platform:x64 /codepage:65001 /optimize+ /warnaserror+ "/out:$exe" "/resource:$archive,payload.zip" /r:System.IO.Compression.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll $meta (Join-Path $PSScriptRoot 'Setup.cs')
+& $compiler /nologo /target:winexe /platform:x64 /codepage:65001 /optimize+ /warnaserror+ "/out:$exe" "/resource:$archive,payload.zip" "/resource:$PSScriptRoot\Languages.ini,Languages.ini" /r:System.IO.Compression.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll $meta (Join-Path $PSScriptRoot 'Setup.cs') (Join-Path $PSScriptRoot 'SetupWindow.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Setup compilation failed.' }
 $info = New-Object Diagnostics.ProcessStartInfo
 $info.FileName = $exe
@@ -118,5 +118,5 @@ $proc = [Diagnostics.Process]::Start($info)
 $message = $proc.StandardError.ReadToEnd()
 $proc.WaitForExit()
 if ($proc.ExitCode -ne 0) { throw "Self-test failed. $message" }
-Write-Host 'Setup passed fresh install, update, profile preservation, plugin-only removal, stock reuse, custom-build protection and full restore.'
+Write-Host 'Setup passed eight languages, shutdown consent and scoped process checks, safe restore prompts, fresh install, update, profile preservation, plugin-only removal, stock reuse, custom-build protection and full restore.'
 Get-FileHash $exe -Algorithm SHA256
