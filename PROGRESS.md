@@ -8,14 +8,15 @@
 - With Discord minimized and voice connected, the installed decision method accepted a simulated regular chat message and rejected silent, edited and system fixtures.
 - The installed test button received a desktop display event. Windows can still hide the banner. No fake message was posted to a channel.
 - 45 offline checks using mocked stores and a predicate fixture passed, including bulk add, removal, menu controls, duplicate entries, switching, leaving, muted routing, filters, disabled behavior and preview selection.
-- The owner reported the muted-server fix working before the visibility change.
+- The owner reported all features working after testing the visibility change on the installed source build.
+- The Windows installer passed install, repeat install, backup preservation and restore using the pinned official CLI on an isolated fixture. The installer commit passed [GitHub Actions](https://github.com/codex981/VcChatNotifier/actions/runs/51081164722) against latest Vencord.
 - 28 offline checks passed for the current decision method. Scenarios include reading the same chat, a closed voice chat panel, a sidebar, another server, a DM and a background window.
 
 ## Open
 
-- Verify the new visibility rule with real messages in a muted server, including a game in front of Discord. Check exclusions, duplicates, list persistence after restart and disabled behavior with the README checklist.
+- Setup has not been run against a separate live Discord installation. The owner confirmed their source build. The full [manual checklist](docs/manual.md#manual-acceptance-check) has no independent per-case live results.
 - Unopened and large servers can only notify when Discord delivers the event. No server-wide subscription or history request is made. Coverage on this account is unverified.
 
 ## Next step
 
-Run the live checklist and tag `v0.1.0` once the remaining acceptance checks pass.
+Test the packaged installer on a clean Windows x64 Discord Stable installation. Recheck both patch matches when Discord changes the notification modules.

@@ -1,7 +1,10 @@
 # Changelog
 
-## 0.1.0 - Unreleased
+## 0.1.0 - 2026-12-22
 
+- Ship an unsigned Windows x64 installer for Discord Stable. New installations start with the plugin enabled. Existing choices are preserved.
+- Add download, update and removal instructions in English, Arabic, Spanish, French, German, Turkish, Brazilian Portuguese and Russian.
+- Include the official Vencord CLI, a prebuilt Windows bundle, SHA-256 checksums and the corresponding upstream source archives in the release.
 - Replace "Only when Discord is unfocused" with "Skip the chat I'm reading". Keep the saved switch value. Allow alerts while looking elsewhere in Discord or when the voice chat panel is closed.
 - Add step-by-step Windows installation, update and troubleshooting instructions.
 - Add connected voice channel chat notifications and priority people.
