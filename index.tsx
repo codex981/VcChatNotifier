@@ -212,7 +212,7 @@ export default definePlugin({
 
     patches: [
         {
-            find: '"NotificationStore"',
+            find: "if(S.A.isMuted(l.id))return!1;",
             replacement: {
                 match: /if\((\i\.\i\.isMuted)\((\i)\.id\)\)return!1;/,
                 replace: "if($self.shouldForceNotification(arguments[0],arguments[1]))return!0;if($1($2.id))return!1;"
