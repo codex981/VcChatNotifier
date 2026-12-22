@@ -16,8 +16,9 @@ import type { MessageJSON, User } from "@vencord/discord-types";
 import { MessageFlags, MessageType } from "@vencord/discord-types/enums";
 import { findByPropsLazy, findStoreLazy } from "@webpack";
 import {
-    ChannelStore, Menu, NotificationSettingsStore, RelationshipStore, SelectedChannelStore,
-    SelfPresenceStore, showToast, StreamerModeStore, TextInput, UserStore, useState, WindowStore
+    ChannelRTCStore, ChannelSectionStore, ChannelStore, Menu, NotificationSettingsStore,
+    RelationshipStore, SelectedChannelStore, SelectedGuildStore,
+    SelfPresenceStore, showToast, StreamerModeStore, TextInput, useEffect, UserStore, useState, WindowStore
 } from "@webpack/common";
 
 const settings = definePluginSettings({
@@ -36,9 +37,11 @@ const settings = definePluginSettings({
         description: "Skip bot messages.",
         default: true
     },
+    // Retain the old key so existing users keep their switch position.
     onlyWhenDiscordUnfocused: {
         type: OptionType.BOOLEAN,
-        description: "Only add notifications while Discord is in the background.",
+        displayName: "Skip the chat I'm reading",
+        description: "Skip extra alerts only while this chat is open in the focused Discord window. Other chats and servers still notify.",
         default: true
     },
     // Keep the existing string key to preserve lists saved by earlier builds.
@@ -139,11 +142,21 @@ const userContextMenu: NavContextMenuPatchCallback = (children, { user }: { user
     );
 };
 
+function readingChat(channelId: string, voiceChat: boolean) {
+    if (!WindowStore.isFocused()) return false;
+    // Use the current view, never the last visited channel of the sender's server.
+    const selected = SelectedChannelStore.getChannelId(SelectedGuildStore.getGuildId());
+    if (!selected) return false;
+    if (selected !== channelId)
+        return ChannelSectionStore.getCurrentSidebarChannelId(selected) === channelId;
+    // Viewing a call with its chat panel closed is not reading its messages.
+    return !voiceChat || ChannelRTCStore.getChatOpen(channelId);
+}
+
 function suppressed() {
     return !isPluginEnabled("VcChatNotifier")
         || SelfPresenceStore.getStatus() === "dnd"
-        || (StreamerModeStore.enabled && StreamerModeStore.disableNotifications)
-        || (settings.store.onlyWhenDiscordUnfocused && WindowStore.isFocused());
+        || (StreamerModeStore.enabled && StreamerModeStore.disableNotifications);
 }
 
 // A preview only enters the final local display layer. Dispatching a synthetic
@@ -156,6 +169,27 @@ const overlayNotifications = findStoreLazy("OverlayNotificationsStore") as {
 const sounds = findByPropsLazy("showNotification", "playNotificationSound");
 let timer: ReturnType<typeof setTimeout> | undefined;
 let preview: Notification | undefined;
+let lastTest = "";
+let updateTest: ((result: string) => void) | undefined;
+
+function reportTest(result: string) {
+    lastTest = result;
+    updateTest?.(result);
+}
+
+function PreviewButton() {
+    const [result, setResult] = useState(lastTest);
+    useEffect(() => {
+        updateTest = setResult;
+        return () => { updateTest = undefined; };
+    }, []);
+    return (
+        <Flex flexDirection="column" gap={8}>
+            <Button onClick={queueTestNotification}>Test notification in 10 seconds</Button>
+            <div role="status">{result && <Paragraph>{result}</Paragraph>}</div>
+        </Flex>
+    );
+}
 
 function previewSound() {
     try {
@@ -170,26 +204,41 @@ function deliverPreview() {
     timer = undefined;
     try {
         if (suppressed()) {
-            showToast({ text: "Test skipped. Check focus, DND and Streamer Mode.", variant: "critical" });
+            reportTest("Test skipped. Check plugin activation, DND and Streamer Mode.");
             return;
         }
         const title = "VcChatNotifier";
         const body = "Local test message";
         if (overlayBridge.getFocusedPID() != null && !overlaySettings.isNotificationDisabled("Text Chat")) {
-            if (!overlayNotifications.vcChatNotifierPreview) throw new Error("Overlay preview unavailable");
-            overlayNotifications.vcChatNotifierPreview({ title, body, onNotificationShow: previewSound });
+            if (!overlayNotifications.vcChatNotifierPreview) {
+                reportTest("Overlay preview unavailable. Reload Discord after updating.");
+                return;
+            }
+            reportTest("Game overlay queued. Waiting for display confirmation.");
+            overlayNotifications.vcChatNotifierPreview({
+                title, body,
+                onNotificationShow() {
+                    reportTest("Game overlay confirmed display.");
+                    previewSound();
+                }
+            });
             return;
         }
 
         if (NotificationSettingsStore.getDesktopType() === "NEVER" || Notification.permission !== "granted") {
-            showToast({ text: "Desktop notifications are disabled.", variant: "critical" });
+            reportTest("Desktop notifications are disabled.");
             return;
         }
         // Discord's desktop HTML notification transport, without view tracking.
+        reportTest("Desktop notification requested. Waiting for display confirmation.");
         preview = new Notification(title, { body, silent: true, tag: "vc-chat-notifier-preview" });
-        preview.onshow = previewSound;
+        preview.onshow = () => {
+            reportTest("Desktop reported display. Windows may still hide the banner.");
+            previewSound();
+        };
+        preview.onerror = () => reportTest("Desktop notification failed.");
     } catch {
-        showToast({ text: "Notification preview unavailable. Reload Discord after updating.", variant: "critical" });
+        reportTest("Preview unavailable. Check the overlay and reload Discord after updating.");
     }
 }
 
@@ -198,7 +247,7 @@ function queueTestNotification() {
     preview?.close();
     preview = undefined;
     timer = setTimeout(deliverPreview, 10_000);
-    showToast({ text: "Test scheduled. Switch to your game or desktop.", variant: "success" });
+    reportTest("Test scheduled. Switch to your game or desktop.");
 }
 
 export default definePlugin({
@@ -246,9 +295,7 @@ export default definePlugin({
 
     contextMenus: { "user-context": userContextMenu },
 
-    settingsAboutComponent: () => (
-        <Button onClick={queueTestNotification}>Test notification in 10 seconds</Button>
-    ),
+    settingsAboutComponent: PreviewButton,
 
     shouldForceNotification(message: MessageJSON, channelId: string) {
         try {
@@ -263,7 +310,8 @@ export default definePlugin({
             if (!voice && !(options.priorityPeople && getPriorityUserIds().has(author.id))) return false;
             if (options.ignoreBots && (("bot" in author && author.bot) || UserStore.getUser(author.id)?.bot)) return false;
             if (RelationshipStore.isBlockedOrIgnored(author.id) || RelationshipStore.isBlockedOrIgnoredForMessage(message)) return false;
-            return !suppressed();
+            if (suppressed()) return false;
+            return !options.onlyWhenDiscordUnfocused || !readingChat(channelId, channel.isGuildVocal());
         } catch {
             return false;
         }
