@@ -220,7 +220,8 @@ internal static partial class Setup
         public string Detected;
         public string RevisionId;
         public string Origin;
-        public bool Supported { get { return RevisionId == Latest || RevisionId == Previous || IsOnline(RevisionId); } }
+        public bool Fresh { get { return State == State.Plain && Origin == null; } }
+        public bool Supported { get { return IsEmbedded(RevisionId) || IsOnline(RevisionId); } }
         public string Summary
         {
             get
@@ -274,7 +275,7 @@ internal static partial class Setup
             if (ReadRevision(Path.Combine(plan.Origin, "dist", "renderer.js")) != plan.RevisionId)
                 plan.RevisionId = null;
         }
-        else plan.RevisionId = plan.Detected ?? Latest;
+        else plan.RevisionId = plan.Fresh && online != null ? online.Id : plan.Detected ?? Latest;
         return plan;
     }
 
@@ -418,6 +419,10 @@ internal static partial class Setup
         if (action == Action.Install)
         {
             if (IsOnline(revision)) ValidateBundle(revision, online.Data, online.Digest, plan.Origin);
+            // A first online install needs its matching plugin-free files even
+            // when the computer is offline at removal time.
+            if (plan.Fresh && IsOnline(revision))
+                stockId = Path.GetFileName(Unpack(home, true, revision));
             root = Unpack(home, false, revision, stockId);
         }
         else

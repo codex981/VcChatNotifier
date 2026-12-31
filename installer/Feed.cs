@@ -52,9 +52,27 @@ internal static partial class Setup
         return id != null && Regex.IsMatch(id, @"\A[a-f0-9]{7}\z");
     }
 
+    // In fixture mode, exercise the online path even for an embedded revision.
+    static bool testWithoutEmbedded;
+    static bool IsEmbedded(string id) { return !testWithoutEmbedded && (id == Latest || id == Previous); }
+
     static bool IsOnline(string id) { return online != null && online.Id == id; }
 
     static byte[] Download(string address, int limit)
+    {
+        // DNS and upstream errors can be brief. Never retry a missing package,
+        // mismatched digest, invalid archive or failed compatibility check.
+        for (int attempt = 0; ; attempt++)
+        {
+            try { return DownloadOnce(address, limit); }
+            catch (HttpRequestException) { if (attempt != 0) throw; }
+            catch (WebException) { if (attempt != 0) throw; }
+            catch (IOException) { if (attempt != 0) throw; }
+            Thread.Sleep(900);
+        }
+    }
+
+    static byte[] DownloadOnce(string address, int limit)
     {
         var uri = new Uri(address);
         using (var handler = new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false, UseDefaultCredentials = false })
@@ -75,6 +93,7 @@ internal static partial class Setup
                         continue;
                     }
                     if (response.StatusCode == HttpStatusCode.NotFound) throw new SetupProblem(Msg.Unsupported);
+                    if ((int)response.StatusCode >= 500) throw new HttpRequestException("GitHub unavailable.");
                     Require(response.StatusCode == HttpStatusCode.OK, Msg.Offline);
                     Require((response.Content.Headers.ContentLength ?? 0) <= limit, Msg.Damaged);
                     using (var stream = response.Content.ReadAsStreamAsync().GetAwaiter().GetResult())
@@ -127,7 +146,7 @@ internal static partial class Setup
                     && zip.Entries.Sum(e => e.Length) <= 96 * 1024 * 1024, Msg.Damaged);
                 foreach (var file in new[] { "patcher.js", "renderer.js" })
                 {
-                    Require(Header(zip, file).StartsWith("// Vencord " + id, StringComparison.Ordinal) &&
+                    Require(Regex.IsMatch(Header(zip, file) ?? "", @"\A// Vencord " + id + @"[a-f0-9]{33}\z") &&
                         Header(zip, "stock-" + file) == "// Vencord " + id, Msg.Damaged);
                 }
                 if (origin != null)
@@ -161,19 +180,56 @@ internal static partial class Setup
 
     static void Prepare(Plan plan)
     {
+        if (plan.Fresh)
+        {
+            // Existing Vencord installations always use their exact revision.
+            // A clean machine can use the latest tested official release instead.
+            try
+            {
+                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+                var release = Release("Vendicated/Vencord", "devbuild");
+                string id = Regex.Match(release.name ?? "", @"\ADevBuild ([0-9a-f]{7})\z").Groups[1].Value;
+                if (ValidId(id) && !IsEmbedded(id))
+                {
+                    online = FetchBundle(id, null);
+                    plan.RevisionId = id;
+                }
+            }
+            catch (SetupProblem ex)
+            {
+                if (ex.Key != Msg.Unsupported && ex.Key != Msg.Offline) throw;
+            }
+            catch (HttpRequestException) { }
+            catch (OperationCanceledException) { }
+            catch (IOException) { }
+            catch (WebException) { }
+            return;
+        }
         if (plan.State == State.Custom || plan.Supported) return;
         Require(ValidId(plan.RevisionId), Msg.Unsupported);
         try { online = FetchBundle(plan.RevisionId, plan.Origin); }
         catch (SetupProblem) { throw; }
         catch (InvalidDataException) { throw new SetupProblem(Msg.Damaged); }
-        catch (Exception) { throw new SetupProblem(Msg.Offline); }
+        catch (Exception ex)
+        {
+            if (ex is HttpRequestException || ex is OperationCanceledException || ex is IOException || ex is WebException)
+                throw new SetupProblem(Msg.Offline);
+            throw new SetupProblem(Msg.Damaged);
+        }
     }
 
     // Both entry points use only generated files, never a live Discord path.
     static void TestFeed(string id, bool network)
     {
         Require(ValidId(id), Msg.Unsupported);
-        if (network) online = FetchBundle(id, null);
+        testWithoutEmbedded = true;
+        if (network)
+        {
+            var plan = new Plan { RevisionId = id, State = State.Standard };
+            Require(!plan.Supported, "Test must use the remote feed.");
+            Prepare(plan);
+            Require(plan.Supported, "New revision did not become available.");
+        }
         else
         {
             using (var resource = typeof(Setup).Assembly.GetManifestResourceStream("payload.zip"))
@@ -200,6 +256,15 @@ internal static partial class Setup
         try
         {
             File.WriteAllText(Path.Combine(resources, "app.asar"), "fixture");
+            string absent = Path.Combine(dir, "No Vencord");
+            Apply(home, absent, discord, Action.Install, true);
+            var saved = online;
+            online = null;
+            Apply(home, absent, discord, Action.RemovePlugin, true);
+            var withoutPlugin = Inspect(home, absent, discord);
+            Require(withoutPlugin.State == State.Fallback && withoutPlugin.Detected == id, "Missing offline stock copy.");
+            Apply(home, absent, discord, Action.RestoreDiscord, true);
+            online = saved;
             string standard = Unpack(home, true, id);
             File.WriteAllText(Path.Combine(standard, "fixture.css"), "fixture-theme");
             File.WriteAllText(Path.Combine(standard, "fixture.json"), "fixture-settings");
@@ -211,6 +276,6 @@ internal static partial class Setup
             Apply(home, standard, discord, Action.RemovePlugin, true);
             Require(PointsTo(Loader(resources), standard), "Offline removal failed.");
         }
-        finally { online = null; Directory.Delete(dir, true); }
+        finally { online = null; testWithoutEmbedded = false; Directory.Delete(dir, true); }
     }
 }

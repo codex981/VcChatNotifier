@@ -263,7 +263,7 @@ internal static partial class Setup
             if (result.HasValue) return;
             CheckClient();
             timer.Start();
-            if (!plan.Supported && ValidId(plan.RevisionId))
+            if (plan.Fresh || (!plan.Supported && ValidId(plan.RevisionId)))
                 Shown += async (sender, e) => { await Fetch(); };
             EventHandler run = async (sender, e) => {
                 if (busy || result.HasValue) return;
