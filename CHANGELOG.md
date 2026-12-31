@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3 - 2026-12-31
+
+- Detect the Discord Stable version and Vencord revision before offering installation. Show the match in all eight languages.
+- Fix installation after an external Vencord repair. Match the 180 standard plugins in 1.15.23 (`39263b0`) or the 179 in 1.15.22 (`6955774`) before switching builds.
+- Return to the original Vencord installation on plugin-only removal. Reject stale choices, mismatched files and unsupported builds before installing.
+- Test both versions on Windows, including repair, reinstall, removal and preservation of fixture files.
+
 ## 0.1.2 - 2026-12-22
 
 - Localize setup, status messages and prompts in all eight guide languages, with a picker and Arabic right-to-left layout.

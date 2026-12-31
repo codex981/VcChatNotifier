@@ -16,6 +16,8 @@ Use **Discord Stable for Windows x64**. The installer includes Vencord and VcCha
 2. Click **Install**. With Discord running, click **Close Discord and install** instead. Save your work first. Closing Discord ends calls and streams. Setup asks before closing the app and can force it to exit if it remains in the tray. **Cancel** leaves Discord open.
 3. After setup finishes, open Discord normally from Start. Leave the server muted and join a voice channel.
 
+**Already repaired Vencord with its own installer?** Reopen the latest setup. It shows both versions and automatically matches standard Vencord 1.15.23 (`39263b0`) or 1.15.22 (`6955774`). Choose **Install** to add the plugin again. **Uninstall this plugin** returns you to your original installation. If your build is newer, choose **Check releases**. Setup leaves unmatched builds untouched.
+
 **If your themes disappeared with v0.1.0**, quit Discord from the tray, run this version, choose **Update / repair** (or **Install**) and open Discord normally. The old installer could start Discord with a separate Vencord profile. This release keeps your usual profile. It leaves any separate profiles on disk without merging them.
 
 If you disabled the plugin before, turn it back on under **User Settings → Vencord Settings → Plugins → VcChatNotifier**. Setup protects other custom builds by stopping before replacing them. Use the [manual guide](docs/manual.md) to add this plugin to an existing source build.

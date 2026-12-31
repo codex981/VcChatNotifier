@@ -14,6 +14,8 @@ Utilisez Discord Stable pour Windows. Le programme inclut Vencord et le module. 
 2. Cliquez sur **Installer** ou **Fermer Discord et installer**. Enregistrez votre travail avant de confirmer. Les appels et diffusions s’arrêteront et le programme pourra forcer la fermeture de Discord. Rouvrez ensuite Discord normalement.
 3. Rejoignez un salon vocal et passez à une autre discussion ou à votre jeu. Laissez le serveur en sourdine.
 
+**Vous avez réparé Vencord avec son programme officiel ?** Relancez la dernière version du programme d’installation du plugin. Il affiche les deux versions et sélectionne le paquet pour Vencord officiel 1.15.23 (`39263b0`) ou 1.15.22 (`6955774`). Cliquez sur **Installer**. La suppression du seul plugin rétablit votre installation initiale. Pour une version plus récente, cliquez sur **Voir les versions**. Les versions incompatibles restent intactes.
+
 Vos réglages et thèmes habituels sont conservés. Le programme s’arrête s’il détecte une autre version personnalisée. Suivez alors le [guide manuel](manual.md). Si vous aviez désactivé le module, réactivez-le dans **Vencord Settings → Plugins**.
 
 Ce programme n’est pas signé numériquement. Téléchargez-le uniquement depuis ce dépôt.

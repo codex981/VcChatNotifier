@@ -2,6 +2,9 @@
 
 ## Verified
 
+- Version 0.1.3 passed [Windows type-check, lint and production builds](https://github.com/codex981/VcChatNotifier/actions/runs/52907344907) for both supported Vencord revisions. The resulting bundles contain all 180 or 179 standard plugin entries plus VcChatNotifier.
+- The isolated Windows test reproduced an external repair from `6955774` to `39263b0`, then installed, repaired and removed just the plugin. It checked the original loader and every fixture file by hash, including theme and preference files. It also rejected an outdated selection, mixed revisions, an unknown revision and a custom build.
+
 - Version 0.1.2 passed offline checks for eight languages, localized shutdown and full-restore warnings, the default Cancel button, safe process selection and the existing install and removal tests. The process test uses a child of the test executable. No live call or user account is required.
 
 - Version 0.1.1 passed TypeScript, explicit plugin lint and production builds. All 179 standard plugin entries from the pinned Vencord build remain present.
@@ -18,9 +21,9 @@
 
 ## Open
 
-- Automatic shutdown, removal and full restore were tested on isolated fixtures only. The full [manual checklist](docs/manual.md#manual-acceptance-check) has no independent per-case live results.
+- Version 0.1.3 was tested on isolated fixtures only. No live Discord session was restarted to test this release. The full [manual checklist](docs/manual.md#manual-acceptance-check) has no independent per-case live results.
 - Unopened and large servers can only notify when Discord delivers the event. No server-wide subscription or history request is made. Coverage on this account is unverified.
 
 ## Next step
 
-Recheck both patch matches when Discord changes the notification modules. Refresh pinned standalone assets when updating Vencord.
+Recheck both patch matches when Discord changes the notification modules. For each new supported Vencord revision, pin the matching stock files, build the plugin at that revision and rerun the installer tests.

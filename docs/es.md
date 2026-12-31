@@ -14,6 +14,8 @@ Necesitas Discord Stable para Windows. El instalador incluye Vencord y el comple
 2. Pulsa **Instalar** o **Cerrar Discord e instalar**. Guarda tus cambios antes de confirmar. La llamada o transmisión terminará y el instalador puede forzar el cierre de Discord. Al terminar, abre Discord normalmente.
 3. Entra en un canal de voz y cambia de chat o de juego. Puedes dejar el servidor silenciado.
 
+**¿Reparaste Vencord con su instalador oficial?** Abre de nuevo el instalador más reciente del complemento. Muestra ambas versiones y selecciona el paquete para Vencord oficial 1.15.23 (`39263b0`) o 1.15.22 (`6955774`). Pulsa **Instalar**. Al quitar solo el complemento, vuelves a tu instalación original. Si tienes una versión más reciente, pulsa **Ver versiones**. El instalador deja intactas las versiones incompatibles.
+
 El instalador conserva los ajustes y temas de tu perfil habitual. Si detecta otra versión personalizada, se detiene para protegerla. Sigue la [guía manual](manual.md). Si desactivaste el plugin, vuelve a activarlo en **Vencord Settings → Plugins**.
 
 Este instalador no tiene firma digital. Descárgalo solo desde este repositorio.

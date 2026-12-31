@@ -4,19 +4,21 @@ End users should download **VcChatNotifier-Setup.exe** from [Releases](https://g
 
 ## Reproduce the package
 
-1. On Windows x64 use a clean [Vencord checkout at 69557744](https://github.com/Vendicated/Vencord/tree/69557744dcd57933f60172bb725d8967eb2b1b9f). Place this release in `src\userplugins\vcChatNotifier` as the only userplugin. Keep the official Vencord source unchanged.
-2. Install the locked dependencies with `pnpm install --frozen-lockfile` using the Node and pnpm versions in Vencord's package.json. Run `pnpm test:ts` and `pnpm exec oxlint --no-ignore src/userplugins/vcChatNotifier`.
-3. From the Vencord folder, run this in PowerShell with Git, Node and pnpm on PATH and the Windows .NET Framework 4.x compiler installed.
+1. From the plugin repository, run `gh workflow run compatibility.yml` and find the run with `gh run list --workflow compatibility.yml`. The [Windows workflow](../.github/workflows/compatibility.yml) checks out clean Vencord trees at [39263b0](https://github.com/Vendicated/Vencord/tree/39263b01c71bc93d0c31dab5df4d28dfc99f29aa) and [6955774](https://github.com/Vendicated/Vencord/tree/69557744dcd57933f60172bb725d8967eb2b1b9f). It adds only `index.tsx`, installs locked dependencies, runs type-check and lint, and builds both bundles with the source updater disabled.
+2. Wait for both jobs to pass. Download the artifacts from that run with `gh run download RUN_ID -D "$HOME\VcBuild\bundles"`, replacing `RUN_ID` with the run number shown in the ID column. Keep both `vc-<full-commit>` directories and their `build-info.json` files. Use the same plugin source locally.
+3. Place the ten [official standalone assets](https://github.com/Vendicated/Vencord/releases/tag/devbuild) for each revision in its own stock folder as shown below. If the upstream release has moved, recover the ten `stock-` entries from the matching release's verified setup resources (`payload.zip` for 39263b0 and `previous.zip` for 6955774 in v0.1.3). Strip the prefix. Never package a personal Vencord directory.
+4. On Windows x64 with Git and the .NET Framework 4.x compiler, run the following PowerShell command from the plugin repository.
 
 ```powershell
-.\src\userplugins\vcChatNotifier\installer\Build.ps1 -OutputDirectory "$HOME\Documents\VcChatNotifier-release"
+.\installer\Build.ps1 -OutputDirectory "$HOME\VcBuild\release" `
+    -BuildDirectory "$HOME\VcBuild\bundles" `
+    -StockDirectory "$HOME\VcBuild\stock-39263b0" `
+    -PreviousStockDirectory "$HOME\VcBuild\stock-6955774"
 ```
 
-The script checks the pinned revision, builds the Windows bundle with its source updater disabled, packages only the Discord desktop assets and restores the normal developer build. It embeds [Vencord Installer CLI v1.6.1](https://github.com/Vencord/Installer/releases/tag/v1.6.1) after comparing its SHA-256 to the upstream asset digest. Builds contain timestamps. Compare downloads to the published checksum for that release.
+The packager checks both revisions, the Git blob ID of the plugin entry point, all 20 pinned stock hashes, each standard plugin entry and the userplugin count. It downloads [Vencord Installer CLI v1.6.1](https://github.com/Vencord/Installer/releases/tag/v1.6.1) or accepts a local copy via `-InstallerCli`. The SHA-256 check applies to both. Builds contain timestamps. Publish the checksum of the tested EXE.
 
-The build script downloads the [official standalone assets](https://github.com/Vendicated/Vencord/releases/tag/devbuild) and enforces the ten pinned hashes. If the upstream devbuild has moved, extract the original `stock-` assets from the matching setup resource, remove their `stock-` prefix and pass the directory as `-StockDirectory`. Do not accept new digests without reviewing the corresponding source. The script checks that every standard plugin is still in the packaged build.
-
-The build runs `--self-test` using the real CLI on disposable files, including a simulated profile, previously installed Vencord, the older package layout, a custom build, plugin removal and full removal. The tests use no Discord account. For an unattended install with the same checks, quit Discord first and run `VcChatNotifier-Setup.exe --install`. There is no unattended full removal.
+The build runs `--self-test` with the real CLI on disposable fixtures. Tests cover external repair, switching versions, preserving the original loader and profile, unknown or mixed revisions, plugin-only removal and full restore. No Discord account is used. For unattended installation, quit Discord first and run `VcChatNotifier-Setup.exe --install`. There is no unattended full removal.
 
 ## Installer language and shutdown
 
@@ -32,8 +34,8 @@ The upstream CLI can [restart a running Discord process](https://github.com/Venc
 
 Setup verifies its embedded archive and uses the [official CLI](https://github.com/Vencord/Installer) with a per-build folder and the same development environment variables as [Vencord's build script](https://github.com/Vendicated/Vencord/blob/69557744dcd57933f60172bb725d8967eb2b1b9f/scripts/runInstaller.mjs). It checks the resulting loader path. It never copies, merges or rewrites your profile. If you changed settings under an older separate profile, keep that profile until you have exported anything you need.
 
-- **Install / Update** switches to the packaged build after compatibility checks. A different custom loader is protected. Use the [manual guide](../docs/manual.md) for source builds.
-- **Uninstall this plugin** points Discord back at standard Vencord. If no standard installation is available, setup uses the verified standalone copy bundled for offline removal. It leaves the old package files inactive on disk.
+- **Install / Update** reads the Discord executable version (with the app folder as fallback) and matches Vencord’s patcher and renderer revisions. A fresh installation uses 1.15.23. Existing standard installations use their matching build. Setup checks the standard plugin inventory and rechecks the selected installation before switching the loader. Discord's version is informational. The match indicator verifies Vencord package availability. Live notification behavior needs a separate test. Use the [manual guide](../docs/manual.md) for custom builds.
+- **Uninstall this plugin** points Discord back at the original standard Vencord installation. If no standard installation is available, setup uses the verified standalone copy bundled for offline removal. It leaves the old package files inactive on disk.
 - **Restore original Discord** removes the active Vencord loader. A warning asks you to back up your settings and themes first and defaults to Cancel.
 
-The two upstream source archives in the release correspond to Vencord `69557744dcd57933f60172bb725d8967eb2b1b9f` and Vencord Installer `3942930ef3daecef7aa478e9d5bfa62b1e290e15`. The plugin and setup source are available in the same release's GitHub source archive. See each project's included license and third-party notices.
+The three upstream source archives in the release correspond to Vencord `39263b01c71bc93d0c31dab5df4d28dfc99f29aa`, Vencord `69557744dcd57933f60172bb725d8967eb2b1b9f` and Vencord Installer `3942930ef3daecef7aa478e9d5bfa62b1e290e15`. The plugin and setup source are available in the same release's GitHub source archive. See each project's included license and third-party notices.

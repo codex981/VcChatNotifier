@@ -14,6 +14,8 @@ Windows için Discord Stable gerekir. Vencord ve eklenti kurulum dosyasına dahi
 2. **Yükle** veya **Discord’u kapat ve yükle** seçeneğine tıkla. Onaylamadan önce çalışmanı kaydet. Aramalar ve yayınlar sona erer, gerekirse Discord zorla kapatılır. İşlem bitince Discord’u yeniden aç.
 3. Bir ses kanalına katıl ve başka bir sohbete veya oyuna geç. Sunucunun sesini açmana gerek yok.
 
+**Vencord’u resmî kurulum aracıyla onardın mı?** Eklentinin en güncel kurulum aracını tekrar aç. İki sürümü de gösterir ve resmî Vencord 1.15.23 (`39263b0`) veya 1.15.22 (`6955774`) için uygun paketi otomatik seçer. **Yükle** düğmesine bas. Yalnızca eklentiyi kaldırdığında önceki Vencord kurulumuna dönersin. Daha yeni bir sürüm kullanıyorsan **Sürümlere bak** düğmesine bas. Uyumsuz sürümler değişmeden kalır.
+
 Kurulum olağan ayarlarını ve temalarını korur. Başka bir özel sürüm algılarsa kurulumu durdurur. Bu durumda [elle kurulum kılavuzunu](manual.md) izle. Eklentiyi daha önce kapattıysan **Vencord Settings → Plugins** bölümünden aç.
 
 Bu dosya dijital imzalı değildir. Yalnızca bu depodan indir.
