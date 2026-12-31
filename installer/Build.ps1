@@ -5,7 +5,9 @@ param(
     [Parameter(Mandatory = $true)][string]$OutputDirectory,
     [Parameter(Mandatory = $true)][string]$BuildDirectory,
     [Parameter(Mandatory = $true)][string]$StockDirectory,
-    [Parameter(Mandatory = $true)][string]$PreviousStockDirectory,
+    [string]$PreviousStockDirectory,
+    [ValidatePattern('^[0-9a-f]{40}$')][string]$FeedCommit,
+    [string]$StockManifest,
     [string]$InstallerCli
 )
 $ErrorActionPreference = 'Stop'
@@ -61,6 +63,11 @@ function New-VerifiedBundle([string]$revision, [string]$stock, [hashtable]$hashe
             throw "Stock file $file does not match $revision."
         }
     }
+    foreach ($name in 'patcher.js', 'renderer.js') {
+        if ((Get-Content -LiteralPath (Join-Path $stock $name) -TotalCount 1) -ne "// Vencord $($revision.Substring(0, 7))") {
+            throw "Stock file does not match the release header for $revision."
+        }
+    }
     $renderer = [IO.File]::ReadAllText((Join-Path $built 'renderer.js'))
     if (!$renderer.Contains("Vencord $revision") -or !$renderer.Contains('Updater Disabled: true') -or
         !$renderer.Contains("Skip the chat I'm reading") -or $renderer -notmatch 'name:"VcChatNotifier",enabledByDefault:(true|!0)') {
@@ -84,25 +91,41 @@ function New-VerifiedBundle([string]$revision, [string]$stock, [hashtable]$hashe
             [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $path, $name)
             [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $stock $name), "stock-$name")
         }
-        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $InstallerCli, 'VencordInstallerCli.exe')
         [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $plugin 'LICENSE'), 'LICENSE')
     } finally { $zip.Dispose() }
 }
 
 $archive = Join-Path $stage 'payload.zip'
 $legacy = Join-Path $stage 'previous.zip'
-New-VerifiedBundle $current $StockDirectory $currentHashes $archive
-New-VerifiedBundle $previous $PreviousStockDirectory $previousHashes $legacy
+if ($FeedCommit) {
+    # Only the ZIP is published. The temporary EXE runs the same isolated loader
+    # tests as the desktop installer with the incoming revision as its fixture.
+    $manifest = Get-Content -LiteralPath $StockManifest -Raw | ConvertFrom-Json
+    $short = $FeedCommit.Substring(0, 7)
+    if ($manifest.tag_name -cne 'devbuild' -or $manifest.name -cne "DevBuild $short") { throw 'Unexpected upstream release.' }
+    $hashes = @{}
+    foreach ($name in $currentHashes.Keys) {
+        $assets = @($manifest.assets | Where-Object { $_.name -ceq $name })
+        if ($assets.Count -ne 1 -or $assets[0].digest -cnotmatch '^sha256:([0-9a-f]{64})$') { throw "Missing digest for $name" }
+        $hashes[$name] = $Matches[1]
+    }
+    New-VerifiedBundle $FeedCommit $StockDirectory $hashes $archive
+    $legacy = $archive
+} else {
+    if (!$PreviousStockDirectory) { throw 'Provide the previous stock directory.' }
+    New-VerifiedBundle $current $StockDirectory $currentHashes $archive
+    New-VerifiedBundle $previous $PreviousStockDirectory $previousHashes $legacy
+}
 $exe = Join-Path $out 'VcChatNotifier-Setup.exe'
 $legacyHash = (Get-FileHash $legacy -Algorithm SHA256).Hash
 $hash = (Get-FileHash $archive -Algorithm SHA256).Hash
 $meta = Join-Path $stage 'Package.cs'
 [IO.File]::WriteAllText($meta, ('internal static class Package { internal const string Hash = "' + $hash + '"; internal const string Previous = "' + $legacyHash + '"; }'))
-& $compiler /nologo /target:winexe /platform:x64 /codepage:65001 /optimize+ /warnaserror+ "/out:$exe" "/resource:$archive,payload.zip" "/resource:$legacy,previous.zip" "/resource:$PSScriptRoot\Languages.ini,Languages.ini" /r:System.IO.Compression.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll $meta (Join-Path $PSScriptRoot 'Setup.cs') (Join-Path $PSScriptRoot 'SetupWindow.cs')
+& $compiler /nologo /target:winexe /platform:x64 /codepage:65001 /optimize+ /warnaserror+ "/out:$exe" "/resource:$InstallerCli,VencordInstallerCli.exe" "/resource:$archive,payload.zip" "/resource:$legacy,previous.zip" "/resource:$PSScriptRoot\Languages.ini,Languages.ini" /r:System.Net.Http.dll /r:System.Runtime.Serialization.dll /r:System.IO.Compression.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll $meta (Join-Path $PSScriptRoot 'Setup.cs') (Join-Path $PSScriptRoot 'SetupWindow.cs') (Join-Path $PSScriptRoot 'Feed.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Setup compilation failed.' }
 $info = New-Object Diagnostics.ProcessStartInfo
 $info.FileName = $exe
-$info.Arguments = '--self-test'
+$info.Arguments = if ($FeedCommit) { "--self-test-feed $short" } else { '--self-test' }
 $info.UseShellExecute = $false
 $info.CreateNoWindow = $true
 $info.RedirectStandardError = $true
@@ -112,5 +135,10 @@ $proc = [Diagnostics.Process]::Start($info)
 $message = $proc.StandardError.ReadToEnd()
 $proc.WaitForExit()
 if ($proc.ExitCode -ne 0) { throw "Self-test failed. $message" }
+if ($FeedCommit) {
+    Copy-Item -LiteralPath $archive -Destination (Join-Path $out "vc-$short.zip")
+    Write-Host "Isolated compatibility cycle passed for $FeedCommit"
+    return
+}
 Write-Host 'Setup passed both Vencord revisions, eight languages, shutdown consent and scoped process checks, safe restore prompts, fresh install, update, profile preservation, plugin-only removal, stock reuse, custom-build protection and full restore.'
 Get-FileHash $exe -Algorithm SHA256

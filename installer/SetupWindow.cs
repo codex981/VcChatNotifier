@@ -18,7 +18,7 @@ internal static partial class Setup
         Busy, Installed, Removed, Restored, Close, Warning, Loss, Backup, Alternative,
         Cancel, Confirm, Missing, Custom, Damaged, Failed, Verify, Changed, Unexpected,
         CloseInstall, CloseUpdate, QuitWarning, QuitLoss, QuitDetails, QuitAlternative, QuitAccept, Closing, CloseFailed,
-        Unsupported, Releases, Match
+        Unsupported, Retry, Match, Fetching, Offline
     }
 
     sealed class Language
@@ -171,7 +171,8 @@ internal static partial class Setup
         readonly Button close = Choice(24, 247, 532, Ink);
         readonly State state;
         readonly Timer timer = new Timer { Interval = 900 };
-        bool busy, running, closing;
+        bool busy, running, closing, fetching;
+        Msg? feedProblem;
         Msg? result;
         bool error;
 
@@ -193,7 +194,7 @@ internal static partial class Setup
             picker.SelectedItem = Current;
             picker.SelectedIndexChanged += (sender, e) => { SelectLanguage((Language)picker.SelectedItem); };
             close.Click += (sender, e) => Close();
-            FormClosing += (sender, e) => { if (busy) e.Cancel = true; };
+            FormClosing += (sender, e) => { if (busy && !fetching) e.Cancel = true; };
             timer.Tick += (sender, e) => { CheckClient(); };
             SelectLanguage(Current);
         }
@@ -228,14 +229,15 @@ internal static partial class Setup
             versions.TextAlign = Current.Rtl ? ContentAlignment.MiddleRight : ContentAlignment.MiddleLeft;
             versions.Text = plan == null ? "" : plan.Summary + (plan.Supported && plan.Origin != null ? "   ·   " + Current[Msg.Match] : "");
             versions.ForeColor = (unsupported || state == State.Custom) ? Red : Color.FromArgb(16, 101, 79);
-            Go.Text = Current[unsupported ? Msg.Releases : running ? (managed ? Msg.CloseUpdate : Msg.CloseInstall)
+            Go.Text = Current[feedProblem.HasValue ? Msg.Retry : running ? (managed ? Msg.CloseUpdate : Msg.CloseInstall)
                 : (managed ? Msg.Update : Msg.Install)];
-            var prompt = closing ? Msg.Closing : busy ? Msg.Busy : unsupported ? Msg.Unsupported : running ? Msg.Exit : managed ? Msg.Managed :
+            var prompt = fetching ? Msg.Fetching : closing ? Msg.Closing : busy ? Msg.Busy : feedProblem.HasValue ? feedProblem.Value : unsupported ? Msg.Unsupported : running ? Msg.Exit : managed ? Msg.Managed :
                 state == State.Plain ? Msg.Ready : Msg.Base;
             info.Text = Current[result ?? prompt];
-            info.ForeColor = error ? Red : Ink;
-            info.BackColor = error ? Tint : Color.FromArgb(239, 242, 255);
-            Go.Enabled = Remove.Enabled = Restore.Enabled = !busy;
+            info.ForeColor = error || feedProblem.HasValue ? Red : Ink;
+            info.BackColor = error || feedProblem.HasValue ? Tint : Color.FromArgb(239, 242, 255);
+            Go.Enabled = !busy && (!unsupported || ValidId(plan.RevisionId));
+            Remove.Enabled = Restore.Enabled = !busy;
             picker.Enabled = !busy;
             Go.Visible = !finished;
             Remove.Visible = !finished && managed;
@@ -245,24 +247,32 @@ internal static partial class Setup
             ClientSize = new Size(580, finished || state == State.Plain ? 317 : managed ? 431 : 374);
         }
 
+        // Check compatibility before asking to interrupt an active call.
+        async Task Fetch()
+        {
+            fetching = busy = true;
+            feedProblem = null;
+            Render();
+            try { await Task.Run(() => Prepare(plan)); }
+            catch (Exception ex) { feedProblem = ErrorKey(ex); }
+            finally { fetching = busy = false; if (!IsDisposed) Render(); }
+        }
+
         public void Connect(string home, string standard, string discord)
         {
             if (result.HasValue) return;
             CheckClient();
             timer.Start();
+            if (!plan.Supported && ValidId(plan.RevisionId))
+                Shown += async (sender, e) => { await Fetch(); };
             EventHandler run = async (sender, e) => {
                 if (busy || result.HasValue) return;
                 Action action = sender == Restore ? Action.RestoreDiscord :
                     sender == Remove ? Action.RemovePlugin : Action.Install;
                 if (action == Action.Install && !plan.Supported)
                 {
-                    try
-                    {
-                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
-                            "https://github.com/codex981/VcChatNotifier/releases/latest") { UseShellExecute = true });
-                    }
-                    catch (Exception) { info.Text = Current[Msg.Unexpected]; }
-                    return;
+                    await Fetch();
+                    if (IsDisposed || !plan.Supported) return;
                 }
                 if (action == Action.RestoreDiscord)
                 {

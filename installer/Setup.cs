@@ -14,13 +14,13 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("VcChatNotifier Setup")]
 [assembly: AssemblyProduct("VcChatNotifier")]
-[assembly: AssemblyVersion("0.1.3.0")]
+[assembly: AssemblyVersion("0.1.4.0")]
 
 internal static partial class Setup
 {
     const string Cli = "VencordInstallerCli.exe";
     const string CliHash = "289B1EE0131F7FC07F335B00113C5A88086E0F6039670F068F0580257A18AD48";
-    const string Title = "VcChatNotifier 0.1.3";
+    const string Title = "VcChatNotifier 0.1.4";
 
     static string Hash(Stream input)
     {
@@ -75,12 +75,14 @@ internal static partial class Setup
     const string Previous = "6955774";
     static string Unpack(string home, bool stock = false, string revision = Latest, string stockId = null)
     {
-        Require(revision == Latest || revision == Previous, Msg.Unsupported);
+        bool fromFeed = IsOnline(revision);
+        Require(fromFeed || revision == Latest || revision == Previous, Msg.Unsupported);
         bool old = revision == Previous;
-        using (var bytes = Assembly.GetExecutingAssembly().GetManifestResourceStream(old ? "previous.zip" : "payload.zip"))
+        using (var bytes = fromFeed ? new MemoryStream(online.Data, false) :
+            Assembly.GetExecutingAssembly().GetManifestResourceStream(old ? "previous.zip" : "payload.zip"))
         {
             string digest = Hash(bytes);
-            Require(digest == (old ? Package.Previous : Package.Hash), Msg.Damaged);
+            Require(digest == (fromFeed ? online.Digest : old ? Package.Previous : Package.Hash), Msg.Damaged);
             bytes.Position = 0;
             if (stockId != null)
             {
@@ -98,10 +100,9 @@ internal static partial class Setup
                     bool baseAsset = item.Name.StartsWith("stock-", StringComparison.Ordinal);
                     if (stock != baseAsset && item.Name != "LICENSE") continue;
                     string name = baseAsset ? item.Name.Substring(6) : item.Name;
-                    string file = Path.Combine(name == Cli ? root : Path.Combine(root, "dist"), name);
+                    string file = Path.Combine(root, "dist", name);
                     string expected;
                     using (var stream = item.Open()) expected = Hash(stream);
-                    if (item.Name == Cli) Require(expected == CliHash, Msg.Damaged);
                     if (!File.Exists(file))
                     {
                         using (var dest = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -110,11 +111,29 @@ internal static partial class Setup
                     Require(FileHash(file) == expected, Msg.Damaged);
                 }
             }
-            if (!stock) Require(FileHash(Path.Combine(root, Cli)) == CliHash, Msg.Damaged);
+            if (!stock) ExtractCli(root);
             foreach (string name in new[] { "patcher.js", "renderer.js", "preload.js", "renderer.css" })
                 Require(File.Exists(Path.Combine(root, "dist", name)), Msg.Damaged);
             return root;
         }
+    }
+
+    // Only the pinned local installer is permitted to change the loader.
+    static void ExtractCli(string root)
+    {
+        string path = Path.Combine(root, Cli);
+        Directory.CreateDirectory(root);
+        if (!File.Exists(path))
+        {
+            using (var input = Assembly.GetExecutingAssembly().GetManifestResourceStream(Cli))
+            {
+                Require(input != null && Hash(input) == CliHash, Msg.Damaged);
+                input.Position = 0;
+                using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    input.CopyTo(output);
+            }
+        }
+        Require(FileHash(path) == CliHash, Msg.Damaged);
     }
 
     enum Action { Install, RemovePlugin, RestoreDiscord }
@@ -201,7 +220,7 @@ internal static partial class Setup
         public string Detected;
         public string RevisionId;
         public string Origin;
-        public bool Supported { get { return RevisionId == Latest || RevisionId == Previous; } }
+        public bool Supported { get { return RevisionId == Latest || RevisionId == Previous || IsOnline(RevisionId); } }
         public string Summary
         {
             get
@@ -395,7 +414,17 @@ internal static partial class Setup
         // switches, after validating the selected build against that installation.
         string revision = plan.Supported ? plan.RevisionId : Latest;
         string stockId = plan.Origin != null && plan.Origin != standard ? Path.GetFileName(plan.Origin) : null;
-        string root = Unpack(home, false, revision, stockId);
+        string root;
+        if (action == Action.Install)
+        {
+            if (IsOnline(revision)) ValidateBundle(revision, online.Data, online.Digest, plan.Origin);
+            root = Unpack(home, false, revision, stockId);
+        }
+        else
+        {
+            root = Path.Combine(home, "Installer", CliHash.Substring(0, 16));
+            ExtractCli(root);
+        }
         string target = root;
         if (action == Action.RemovePlugin)
         {
@@ -539,7 +568,12 @@ internal static partial class Setup
         {
             LoadLanguages();
             if (args.Length == 1 && args[0] == "--self-test-wait") { Thread.Sleep(12000); return 0; }
-            if (test) { TestLanguages(); TestShutdown(); Test(); return 0; }
+            if (test) { TestLanguages(); TestShutdown(); Test(); TestFeed(Latest, false); return 0; }
+            if (args.Length == 2 && (args[0] == "--self-test-feed" || args[0] == "--self-test-online"))
+            {
+                TestFeed(args[1], args[0] == "--self-test-online");
+                return 0;
+            }
             bool install = args.Length == 1 && args[0] == "--install";
             if (args.Length != 0 && !install) return 2;
             Application.EnableVisualStyles();
@@ -555,8 +589,10 @@ internal static partial class Setup
                     string resources = Resources(discord);
                     Require(resources != null && File.Exists(Path.Combine(Path.GetDirectoryName(resources), "Discord.exe")),
                         Msg.Missing);
-                    Apply(home, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Vencord"),
-                        discord, Action.Install, false);
+                    string standard = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Vencord");
+                    var plan = Inspect(home, standard, discord);
+                    Prepare(plan);
+                    Apply(home, standard, discord, Action.Install, false, plan.Identity);
                 }
                 else Window(home, discord);
                 GC.KeepAlive(guard);
