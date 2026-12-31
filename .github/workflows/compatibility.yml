@@ -1,0 +1,78 @@
+name: Build matching Vencord bundles
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        vencord:
+          - '69557744dcd57933f60172bb725d8967eb2b1b9f'
+          - '39263b01c71bc93d0c31dab5df4d28dfc99f29aa'
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: Vendicated/Vencord
+          ref: ${{ matrix.vencord }}
+          path: vencord
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: vencord/package.json
+          run_install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: vencord/pnpm-lock.yaml
+      - name: Place only the plugin entry point in the clean tree
+        shell: pwsh
+        run: |
+          $dest = 'vencord/src/userplugins/vcChatNotifier'
+          New-Item -ItemType Directory -Path $dest -Force | Out-Null
+          Copy-Item -LiteralPath index.tsx -Destination $dest
+      - name: Install locked dependencies
+        working-directory: vencord
+        run: pnpm install --frozen-lockfile
+      - name: Type-check
+        working-directory: vencord
+        run: pnpm test:ts
+      - name: Lint plugin
+        working-directory: vencord
+        run: pnpm exec oxlint --no-ignore src/userplugins/vcChatNotifier
+      - name: Build production bundle
+        working-directory: vencord
+        env:
+          VENCORD_REMOTE: Vendicated/Vencord
+          VENCORD_HASH: ${{ matrix.vencord }}
+        run: pnpm build --disable-updater
+      - name: Record exact sources
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $source = git -C vencord rev-parse HEAD
+          $plugin = git rev-parse HEAD
+          if ($source -ne '${{ matrix.vencord }}') { throw 'Unexpected source' }
+          $blob = git hash-object index.tsx
+          @{ source = $source; plugin = $plugin; entry = $blob } | ConvertTo-Json | Set-Content -Encoding utf8NoBOM 'vencord/dist/build-info.json'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vc-${{ matrix.vencord }}
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            vencord/dist/build-info.json
+            vencord/dist/patcher.js*
+            vencord/dist/preload.js*
+            vencord/dist/renderer.js*
+            vencord/dist/renderer.css*
