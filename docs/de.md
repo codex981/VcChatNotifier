@@ -14,7 +14,7 @@ Du brauchst Discord Stable für Windows. Vencord und das Plugin sind enthalten. 
 2. Klicke auf **Installieren** oder **Discord schließen und installieren**. Sichere deine Arbeit vor der Bestätigung. Anrufe und Streams enden und das Setup kann das Schließen erzwingen. Öffne Discord danach wie gewohnt.
 3. Tritt einem Sprachkanal bei und wechsle in einen anderen Chat oder ins Spiel. Der Server kann stumm bleiben.
 
-**Vencord mit dem offiziellen Installationsprogramm repariert?** Öffne das aktuelle Setup des Plugins erneut. Es zeigt beide Versionen an und wählt automatisch das Paket für die offizielle Vencord-Version 1.15.23 (`39263b0`) oder 1.15.22 (`6955774`). Klicke auf **Installieren**. Wenn du nur das Plugin entfernst, wird wieder deine ursprüngliche Installation verwendet. Bei einer neueren Version klicke auf **Versionen ansehen**. Nicht unterstützte Versionen bleiben unverändert.
+**Du hast Vencord bereits?** Behalte das Setup ab Version 0.1.4. Fehlt das Plugin nach einem Update oder einer Reparatur von Vencord, öffne dieselbe EXE. Sie erkennt deine Version und lädt bei Bedarf das getestete Paket von GitHub. Klicke auf **Installieren**. GitHub sucht alle drei Stunden nach neuen Versionen. Laufen die Tests noch, klicke später auf **Erneut versuchen**. Nicht unterstützte Versionen bleiben unverändert. Das Setup läuft nur beim Öffnen. Das Plugin lässt sich offline entfernen.
 
 Deine gewohnten Einstellungen und Themes bleiben erhalten. Das Setup schützt andere eigene Builds und bricht in diesem Fall ab. Nutze dann die [manuelle Installation](manual.md). Bereits deaktivierte Plugins kannst du unter **Vencord Settings → Plugins** einschalten.
 

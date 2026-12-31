@@ -2,6 +2,9 @@
 
 ## Verified
 
+- Version 0.1.4 [built and published the first automatic package](https://github.com/codex981/VcChatNotifier/actions/runs/52984178936) for `39263b0`. [A second run](https://github.com/codex981/VcChatNotifier/actions/runs/53010154169) detected the existing package and skipped publication.
+- The online fixture forced an unbundled lookup, downloaded the GitHub package and tested install, repair and removal with the network package discarded before removal. The offline fixture rejected a bad digest and the wrong revision.
+
 - Version 0.1.3 passed [Windows type-check, lint and production builds](https://github.com/codex981/VcChatNotifier/actions/runs/52907344907) for both supported Vencord revisions. The resulting bundles contain all 180 or 179 standard plugin entries plus VcChatNotifier.
 - The isolated Windows test reproduced an external repair from `6955774` to `39263b0`, then installed, repaired and removed just the plugin. It checked the original loader and every fixture file by hash, including theme and preference files. It also rejected an outdated selection, mixed revisions, an unknown revision and a custom build.
 
@@ -21,9 +24,9 @@
 
 ## Open
 
-- Version 0.1.3 was tested on isolated fixtures only. No live Discord session was restarted to test this release. The full [manual checklist](docs/manual.md#manual-acceptance-check) has no independent per-case live results.
+- Versions 0.1.3 and 0.1.4 were tested on isolated fixtures only. No live Discord session was restarted to test this release. The full [manual checklist](docs/manual.md#manual-acceptance-check) has no independent per-case live results.
 - Unopened and large servers can only notify when Discord delivers the event. No server-wide subscription or history request is made. Coverage on this account is unverified.
 
 ## Next step
 
-Recheck both patch matches when Discord changes the notification modules. For each new supported Vencord revision, pin the matching stock files, build the plugin at that revision and rerun the installer tests.
+Recheck both patch matches when Discord changes the notification modules. Monitor the automated compatibility job for upstream changes. A future revision is supported when its compatibility package passes and publishes.

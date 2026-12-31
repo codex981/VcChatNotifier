@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4 - 2026-12-31
+
+- Build and publish compatible Windows packages automatically when the scheduled check finds a new official Vencord build.
+- Reuse the same setup EXE after a Vencord update. Check GitHub before asking to close Discord and verify the exact package and its stock inventory.
+- Keep the pinned installer CLI local. Preserve offline removal, including after an online installation on a clean machine.
+- Add localized download, retry and connection messages in all eight languages.
+
 ## 0.1.3 - 2026-12-31
 
 - Detect the Discord Stable version and Vencord revision before offering installation. Show the match in all eight languages.

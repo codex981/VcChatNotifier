@@ -16,7 +16,9 @@ Use **Discord Stable for Windows x64**. The installer includes Vencord and VcCha
 2. Click **Install**. With Discord running, click **Close Discord and install** instead. Save your work first. Closing Discord ends calls and streams. Setup asks before closing the app and can force it to exit if it remains in the tray. **Cancel** leaves Discord open.
 3. After setup finishes, open Discord normally from Start. Leave the server muted and join a voice channel.
 
-**Already repaired Vencord with its own installer?** Reopen the latest setup. It shows both versions and automatically matches standard Vencord 1.15.23 (`39263b0`) or 1.15.22 (`6955774`). Choose **Install** to add the plugin again. **Uninstall this plugin** returns you to your original installation. If your build is newer, choose **Check releases**. Setup leaves unmatched builds untouched.
+**Already have Vencord?** Keep this installer (v0.1.4 or later). After an official Vencord update or repair, reopen the same EXE if the plugin is missing. Setup checks your revision and downloads its tested package from GitHub when needed. Choose **Install** or **Update / repair**. Use **Uninstall this plugin** to return to your original Vencord.
+
+GitHub checks for new builds every three hours. If a package is still being tested, choose **Retry** later. Unsupported builds stay untouched. Setup only checks when you open it. It never runs in the background. The two bundled builds and plugin removal work offline.
 
 **If your themes disappeared with v0.1.0**, quit Discord from the tray, run this version, choose **Update / repair** (or **Install**) and open Discord normally. The old installer could start Discord with a separate Vencord profile. This release keeps your usual profile. It leaves any separate profiles on disk without merging them.
 
@@ -43,7 +45,7 @@ The plugin preserves Discord's normal alerts. It adds none for your own messages
 
 ## Update or remove
 
-Open the latest installer. Choose **Close Discord and update** if Discord is running, or select the action you need below. After confirmation, setup closes Discord and continues automatically. Reopen Discord normally when finished.
+Reopen the installer. Choose **Close Discord and update** if Discord is running, or select the action you need below. After confirmation, setup closes Discord and continues automatically. Reopen Discord normally when finished.
 
 | Button | Effect |
 | --- | --- |
