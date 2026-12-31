@@ -49,7 +49,7 @@ jobs:
         run: pnpm test:ts
       - name: Lint plugin
         working-directory: vencord
-        run: pnpm exec oxlint --no-ignore src/userplugins/vcChatNotifier
+        run: pnpm exec oxlint --no-ignore src/userplugins/vcChatNotifier/index.tsx
       - name: Build production bundle
         working-directory: vencord
         env:
