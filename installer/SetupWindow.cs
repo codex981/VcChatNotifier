@@ -17,7 +17,8 @@ internal static partial class Setup
         Name, Language, Install, Update, Remove, Restore, Exit, Ready, Managed, Base,
         Busy, Installed, Removed, Restored, Close, Warning, Loss, Backup, Alternative,
         Cancel, Confirm, Missing, Custom, Damaged, Failed, Verify, Changed, Unexpected,
-        CloseInstall, CloseUpdate, QuitWarning, QuitLoss, QuitDetails, QuitAlternative, QuitAccept, Closing, CloseFailed
+        CloseInstall, CloseUpdate, QuitWarning, QuitLoss, QuitDetails, QuitAlternative, QuitAccept, Closing, CloseFailed,
+        Unsupported, Releases, Match
     }
 
     sealed class Language
@@ -161,30 +162,33 @@ internal static partial class Setup
             Font = Face(16), IntegralHeight = true, MaxDropDownItems = 8, TabIndex = 0
         };
         readonly Label languageLabel = Caption(346, 10, 210, 25, 14, Ink);
-        readonly Label info = Caption(24, 94, 532, 96, 15, Ink);
-        public readonly Button Go = Choice(24, 209, 532, Blue);
-        public readonly Button Remove = Choice(24, 266, 532, Color.White);
-        public readonly Button Restore = Choice(24, 323, 532, Red);
-        readonly Button close = Choice(24, 209, 532, Ink);
+        readonly Label versions = Caption(24, 85, 532, 40, 14, Blue, true);
+        readonly Label info = Caption(24, 132, 532, 96, 15, Ink);
+        readonly Plan plan;
+        public readonly Button Go = Choice(24, 247, 532, Blue);
+        public readonly Button Remove = Choice(24, 304, 532, Color.White);
+        public readonly Button Restore = Choice(24, 361, 532, Red);
+        readonly Button close = Choice(24, 247, 532, Ink);
         readonly State state;
         readonly Timer timer = new Timer { Interval = 900 };
         bool busy, running, closing;
         Msg? result;
         bool error;
 
-        public SetupForm(State state, Msg? problem)
+        public SetupForm(State state, Msg? problem, Plan detected = null)
         {
             this.state = state;
+            plan = detected;
             result = problem;
             error = problem.HasValue;
-            Style(this, 393);
+            Style(this, 431);
             StartPosition = FormStartPosition.CenterScreen;
             var heading = Caption(22, 10, 314, 44, 26, Ink, true);
             heading.Text = "VcChatNotifier";
             var version = Caption(24, 51, 310, 24, 14, Blue, true);
             version.Text = "Discord Stable   ·   Windows x64   ·   v" + Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
             info.Padding = new Padding(14, 3, 14, 3);
-            Controls.AddRange(new Control[] { heading, version, languageLabel, picker, info, Go, Remove, Restore, close });
+            Controls.AddRange(new Control[] { heading, version, languageLabel, picker, versions, info, Go, Remove, Restore, close });
             picker.Items.AddRange(Languages.Cast<object>().ToArray());
             picker.SelectedItem = Current;
             picker.SelectedIndexChanged += (sender, e) => { SelectLanguage((Language)picker.SelectedItem); };
@@ -218,9 +222,15 @@ internal static partial class Setup
         {
             bool finished = result.HasValue;
             bool managed = state == State.Plugin;
-            Go.Text = Current[running ? (managed ? Msg.CloseUpdate : Msg.CloseInstall)
+            bool unsupported = plan != null && !plan.Supported && state != State.Custom;
+            // Version numbers and Git hashes always read left-to-right, including on RTL forms.
+            versions.RightToLeft = RightToLeft.No;
+            versions.TextAlign = Current.Rtl ? ContentAlignment.MiddleRight : ContentAlignment.MiddleLeft;
+            versions.Text = plan == null ? "" : plan.Summary + (plan.Supported && plan.Origin != null ? "   ·   " + Current[Msg.Match] : "");
+            versions.ForeColor = (unsupported || state == State.Custom) ? Red : Color.FromArgb(16, 101, 79);
+            Go.Text = Current[unsupported ? Msg.Releases : running ? (managed ? Msg.CloseUpdate : Msg.CloseInstall)
                 : (managed ? Msg.Update : Msg.Install)];
-            var prompt = closing ? Msg.Closing : busy ? Msg.Busy : running ? Msg.Exit : managed ? Msg.Managed :
+            var prompt = closing ? Msg.Closing : busy ? Msg.Busy : unsupported ? Msg.Unsupported : running ? Msg.Exit : managed ? Msg.Managed :
                 state == State.Plain ? Msg.Ready : Msg.Base;
             info.Text = Current[result ?? prompt];
             info.ForeColor = error ? Red : Ink;
@@ -230,9 +240,9 @@ internal static partial class Setup
             Go.Visible = !finished;
             Remove.Visible = !finished && managed;
             Restore.Visible = !finished && state != State.Plain;
-            Restore.Top = managed ? 323 : 266;
+            Restore.Top = managed ? 361 : 304;
             close.Visible = finished;
-            ClientSize = new Size(580, finished || state == State.Plain ? 279 : managed ? 393 : 336);
+            ClientSize = new Size(580, finished || state == State.Plain ? 317 : managed ? 431 : 374);
         }
 
         public void Connect(string home, string standard, string discord)
@@ -244,6 +254,16 @@ internal static partial class Setup
                 if (busy || result.HasValue) return;
                 Action action = sender == Restore ? Action.RestoreDiscord :
                     sender == Remove ? Action.RemovePlugin : Action.Install;
+                if (action == Action.Install && !plan.Supported)
+                {
+                    try
+                    {
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                            "https://github.com/codex981/VcChatNotifier/releases/latest") { UseShellExecute = true });
+                    }
+                    catch (Exception) { info.Text = Current[Msg.Unexpected]; }
+                    return;
+                }
                 if (action == Action.RestoreDiscord)
                 {
                     using (var dialog = new SafetyPrompt(Current, state == State.Plugin))
@@ -268,7 +288,7 @@ internal static partial class Setup
                         closing = running = false;
                         Render();
                     }
-                    await Task.Run(() => Apply(home, standard, discord, action, false, state));
+                    await Task.Run(() => Apply(home, standard, discord, action, false, plan.Identity));
                     result = action == Action.RestoreDiscord ? Msg.Restored :
                         action == Action.RemovePlugin ? Msg.Removed : Msg.Installed;
                 }
@@ -315,16 +335,18 @@ internal static partial class Setup
     {
         var standard = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Vencord");
         State state = State.Plain;
+        Plan detected = null;
         Msg? error = null;
         try
         {
             string resources = Resources(discord);
             Require(resources != null && File.Exists(Path.Combine(Path.GetDirectoryName(resources), "Discord.exe")), Msg.Missing);
-            state = Detect(resources, home, standard);
+            detected = Inspect(home, standard, discord);
+            state = detected.State;
             Require(state != State.Custom, Msg.Custom);
         }
         catch (Exception ex) { error = ErrorKey(ex); }
-        using (var form = new SetupForm(state, error))
+        using (var form = new SetupForm(state, error, detected))
         {
             form.Connect(home, standard, discord);
             Application.Run(form);
@@ -345,7 +367,8 @@ internal static partial class Setup
         var original = Current;
         Require(String.Join(",", Languages.Select(l => l.Code)) == "en,ar,es,fr,de,tr,pt-BR,ru", "Unexpected language list.");
         Require(ForCulture("ja").Code == "en", "Fallback must be English.");
-        using (var form = new SetupForm(State.Plugin, null))
+        var example = new Plan { State = State.Plugin, Detected = Previous, RevisionId = Latest, Origin = "fixture", DiscordVersion = "1.0.9275" };
+        using (var form = new SetupForm(State.Plugin, null, example))
         {
             foreach (var lang in Languages)
             {

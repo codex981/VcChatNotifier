@@ -14,13 +14,13 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("VcChatNotifier Setup")]
 [assembly: AssemblyProduct("VcChatNotifier")]
-[assembly: AssemblyVersion("0.1.2.0")]
+[assembly: AssemblyVersion("0.1.3.0")]
 
 internal static partial class Setup
 {
     const string Cli = "VencordInstallerCli.exe";
     const string CliHash = "289B1EE0131F7FC07F335B00113C5A88086E0F6039670F068F0580257A18AD48";
-    const string Title = "VcChatNotifier 0.1.2";
+    const string Title = "VcChatNotifier 0.1.3";
 
     static string Hash(Stream input)
     {
@@ -69,13 +69,23 @@ internal static partial class Setup
         return code.Replace(@"\u0026", "&").Replace(@"\u003c", "<").Replace(@"\u003e", ">");
     }
 
-    static string Unpack(string home, bool stock = false)
+    // Each payload contains the plugin build and the corresponding stock files.
+    // The two hashes come from independent, pinned Windows builds.
+    const string Latest = "39263b0";
+    const string Previous = "6955774";
+    static string Unpack(string home, bool stock = false, string revision = Latest, string stockId = null)
     {
-        using (var bytes = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"))
+        Require(revision == Latest || revision == Previous, Msg.Unsupported);
+        bool old = revision == Previous;
+        using (var bytes = Assembly.GetExecutingAssembly().GetManifestResourceStream(old ? "previous.zip" : "payload.zip"))
         {
             string digest = Hash(bytes);
-            Require(digest == Package.Hash, Msg.Damaged);
+            Require(digest == (old ? Package.Previous : Package.Hash), Msg.Damaged);
             bytes.Position = 0;
+            if (stockId != null)
+            {
+                using (var key = new MemoryStream(Encoding.ASCII.GetBytes(digest + stockId))) digest = Hash(key);
+            }
             string root = stock ? Path.Combine(home, "Vencord", Guid.NewGuid().ToString("N"))
                 : Path.Combine(home, digest.Substring(0, 16));
             Directory.CreateDirectory(Path.Combine(root, "dist"));
@@ -138,6 +148,115 @@ internal static partial class Setup
         string js = File.ReadAllText(Path.Combine(dist, "renderer.js"));
         return js.Contains("// Standalone: true") && js.Contains("userPlugin:!1")
             && !js.Contains("userPlugin:!0") && !js.Contains("src/userplugins/");
+    }
+
+    static string Revision(string root)
+    {
+        if (String.IsNullOrEmpty(root) || !File.Exists(Patcher(root))) return null;
+        return ReadRevision(Patcher(root));
+    }
+
+    static string ReadRevision(string path)
+    {
+        using (var stream = new StreamReader(path))
+        {
+            var header = stream.ReadLine() ?? "";
+            var match = Regex.Match(header, @"^// Vencord ([a-f0-9]{7})[a-f0-9]{0,33}$", RegexOptions.IgnoreCase);
+            return match.Success ? match.Groups[1].Value.ToLowerInvariant() : null;
+        }
+    }
+
+    static string Describe(string id)
+    {
+        if (id == Latest) return "1.15.23 (" + Latest + ")";
+        if (id == Previous) return "1.15.22 (" + Previous + ")";
+        return id ?? "—";
+    }
+
+    static string FindBuild(string home, string loader, bool fallback)
+    {
+        string parent = fallback ? Path.Combine(home, "Vencord") : home;
+        if (!Directory.Exists(parent)) return null;
+        return Directory.GetDirectories(parent).FirstOrDefault(p => PointsTo(loader, p));
+    }
+
+    // Remember only an opaque ID for an installer-created stock build.
+    // Never use a user-provided path as a destination or copy any profile.
+    static string FallbackOrigin(string home, string active)
+    {
+        if (active == null) return null;
+        string marker = Path.Combine(active, "original-stock.id");
+        if (!File.Exists(marker)) return null;
+        string id = File.ReadAllText(marker).Trim();
+        Require(Regex.IsMatch(id, @"^[a-fA-F0-9]{32}$"), Msg.Changed);
+        string root = Path.Combine(home, "Vencord", id);
+        Require(IsStock(root), Msg.Changed);
+        return root;
+    }
+
+    sealed class Plan
+    {
+        public State State;
+        public string DiscordVersion;
+        public string Detected;
+        public string RevisionId;
+        public string Origin;
+        public bool Supported { get { return RevisionId == Latest || RevisionId == Previous; } }
+        public string Summary
+        {
+            get
+            {
+                return "Discord " + DiscordVersion + "     ·     Vencord " + Describe(Detected) +
+                    (Supported && Detected != RevisionId ? "  →  " + Describe(RevisionId) : "");
+            }
+        }
+
+        public string Identity
+        {
+            get { return String.Join("|", State.ToString(), DiscordVersion, Detected, RevisionId, Origin); }
+        }
+    }
+
+    static Plan Inspect(string home, string standard, string discord)
+    {
+        string resources = Resources(discord);
+        Require(resources != null, Msg.Missing);
+        string versionDir = Path.GetDirectoryName(resources);
+        string version = Path.GetFileName(versionDir).Substring(4);
+        var exe = Path.Combine(versionDir, "Discord.exe");
+        if (File.Exists(exe))
+        {
+            string product = FileVersionInfo.GetVersionInfo(exe).ProductVersion;
+            if (!String.IsNullOrEmpty(product)) version = product;
+        }
+        var plan = new Plan { DiscordVersion = version, State = Detect(resources, home, standard) };
+        string loader = Loader(resources);
+        bool hasStock = IsStock(standard);
+        if (plan.State == State.Standard && !hasStock) plan.State = State.Custom;
+        if (plan.State == State.Custom) return plan;
+
+        string active = null;
+        if (plan.State == State.Plugin) active = FindBuild(home, loader, false);
+        if (plan.State == State.Fallback) active = FindBuild(home, loader, true);
+        if (plan.State == State.Standard) active = standard;
+        plan.Detected = Revision(active);
+        if (plan.State == State.Fallback)
+        {
+            Require(active != null && IsStock(active), Msg.Custom);
+            plan.Origin = active;
+        }
+        else if (plan.State == State.Plugin) plan.Origin = FallbackOrigin(home, active);
+        if (plan.Origin == null && hasStock) plan.Origin = standard;
+        if (plan.Origin != null)
+        {
+            plan.RevisionId = Revision(plan.Origin);
+            // An interrupted external repair can leave a mixed pair of builds.
+            // Detect it before asking to close Discord or changing the loader.
+            if (ReadRevision(Path.Combine(plan.Origin, "dist", "renderer.js")) != plan.RevisionId)
+                plan.RevisionId = null;
+        }
+        else plan.RevisionId = plan.Detected ?? Latest;
+        return plan;
     }
 
     static void CheckInventory(string standard, string root)
@@ -262,40 +381,69 @@ internal static partial class Setup
             Require(PointsTo(Loader(resources), target), Msg.Verify);
     }
 
-    static void Apply(string home, string standard, string discord, Action action, bool fixture, State? expectedState = null)
+    static void Apply(string home, string standard, string discord, Action action, bool fixture, string expectedIdentity = null)
     {
         if (!fixture) CheckClosed(Running());
-        string resources = Resources(discord);
-        Require(resources != null, Msg.Missing);
-        State state = Detect(resources, home, standard);
-        Require(!expectedState.HasValue || state == expectedState.Value, Msg.Changed);
-        Require(state != State.Custom, Msg.Custom);
-        Require(action != Action.RemovePlugin || state == State.Plugin, Msg.Changed);
-        Require(action != Action.RestoreDiscord || state != State.Plain, Msg.Changed);
-        bool standardAvailable = IsStock(standard);
-        Require(state != State.Standard || standardAvailable, Msg.Custom);
-        string root = Unpack(home);
+        var plan = Inspect(home, standard, discord);
+        Require(expectedIdentity == null || expectedIdentity == plan.Identity, Msg.Changed);
+        Require(plan.State != State.Custom, Msg.Custom);
+        Require(action != Action.RemovePlugin || plan.State == State.Plugin, Msg.Changed);
+        Require(action != Action.RestoreDiscord || plan.State != State.Plain, Msg.Changed);
+        if (action == Action.Install) Require(plan.Supported, Msg.Unsupported);
+
+        // The original installation and profile stay in place. Only the loader
+        // switches, after validating the selected build against that installation.
+        string revision = plan.Supported ? plan.RevisionId : Latest;
+        string stockId = plan.Origin != null && plan.Origin != standard ? Path.GetFileName(plan.Origin) : null;
+        string root = Unpack(home, false, revision, stockId);
         string target = root;
         if (action == Action.RemovePlugin)
         {
-            // Keep the original stock installation, including its updater. For a
-            // fresh install or legacy 0.1.0, there might be no prior Vencord.
-            target = standardAvailable ? standard : Unpack(home, true);
+            // Return to the same installation even if it was updated externally.
+            // Comparing it against another Vencord release could block removal.
+            target = plan.Origin ?? Unpack(home, true, revision);
             Require(IsStock(target), Msg.Damaged);
-            CheckInventory(root, target);
         }
         else if (action == Action.Install)
         {
-            if (standardAvailable) CheckInventory(standard, root);
-            if (state == State.Fallback)
-            {
-                string fallback = Directory.GetDirectories(Path.Combine(home, "Vencord"))
-                    .Single(dir => PointsTo(Loader(resources), dir));
-                Require(IsStock(fallback), Msg.Custom);
-                CheckInventory(fallback, root);
-            }
+            Require(Revision(root) == plan.RevisionId, Msg.Damaged);
+            if (plan.Origin != null) CheckInventory(plan.Origin, root);
+            if (stockId != null) File.WriteAllText(Path.Combine(root, "original-stock.id"), stockId);
         }
+        Require(plan.Identity == Inspect(home, standard, discord).Identity, Msg.Changed);
         InvokeCli(root, target, discord, action == Action.RestoreDiscord, fixture);
+    }
+
+    // Only called with isolated test directories. Never fingerprint user data.
+    static string FixtureFingerprint(string root)
+    {
+        return String.Join("|", Directory.GetFiles(root, "*", SearchOption.AllDirectories)
+            .OrderBy(p => p, StringComparer.Ordinal).Select(p => p.Substring(root.Length) + ":" + FileHash(p)));
+    }
+
+    static void TestStockCycle(string home, string standard, string discord, string revision)
+    {
+        var original = Inspect(home, standard, discord);
+        Require(original.State == State.Standard && original.DiscordVersion == "1.0.9275"
+            && original.Detected == revision && original.RevisionId == revision && original.Supported,
+            "Incorrect host or Vencord detection.");
+        var resources = Resources(discord);
+        string loader = FileHash(Path.Combine(resources, "app.asar"));
+        string baseline = FixtureFingerprint(standard);
+        Apply(home, standard, discord, Action.Install, true, original.Identity);
+        var installed = Inspect(home, standard, discord);
+        Require(installed.State == State.Plugin && installed.Detected == revision, "Wrong plugin build.");
+        var active = FindBuild(home, Loader(resources), false);
+        CheckInventory(standard, active);
+        CheckInventory(active, standard);
+        Require(File.ReadAllText(Path.Combine(active, "dist", "renderer.js")).Contains("name:\"VcChatNotifier\""),
+            "Plugin missing.");
+        Require(FixtureFingerprint(standard) == baseline, "Install touched original files.");
+        Apply(home, standard, discord, Action.Install, true, installed.Identity);
+        Apply(home, standard, discord, Action.RemovePlugin, true);
+        Require(Detect(resources, home, standard) == State.Standard && FileHash(Path.Combine(resources, "app.asar")) == loader,
+            "Original loader not restored.");
+        Require(FixtureFingerprint(standard) == baseline, "Repair or removal modified original files.");
     }
 
     static void Test()
@@ -304,7 +452,7 @@ internal static partial class Setup
         string discord = Path.Combine(dir, "Test Discord");
         string home = Path.Combine(dir, "Test build");
         string standard = Path.Combine(dir, "Standard");
-        string resources = Path.Combine(discord, "app-1.0.1", "resources");
+        string resources = Path.Combine(discord, "app-1.0.9275", "resources");
         Directory.CreateDirectory(resources);
         try
         {
@@ -323,6 +471,9 @@ internal static partial class Setup
             string vanilla = Directory.GetDirectories(Path.Combine(home, "Vencord")).Single();
             Require(IsStock(vanilla), "Expected plugin-free Vencord.");
             Apply(home, standard, discord, Action.Install, true);
+            Apply(home, standard, discord, Action.RemovePlugin, true);
+            Require(PointsTo(Loader(resources), vanilla), "Standalone fallback was not preserved.");
+            Apply(home, standard, discord, Action.Install, true);
             Apply(home, standard, discord, Action.RestoreDiscord, true);
             Require(File.ReadAllText(original) == "fixture", "Restore failed.");
 
@@ -337,9 +488,7 @@ internal static partial class Setup
             string hash = FileHash(Patcher(standard));
             string root = Unpack(home);
             InvokeCli(root, standard, discord, false, true);
-            Require(Detect(resources, home, standard) == State.Standard, "Stock loader not recognized.");
-            Apply(home, standard, discord, Action.Install, true);
-            Apply(home, standard, discord, Action.RemovePlugin, true);
+            TestStockCycle(home, standard, discord, Latest);
             Require(Detect(resources, home, standard) == State.Standard, "Original Vencord was not restored.");
             Require(FileHash(Patcher(standard)) == hash && File.ReadAllText(theme) == "fixture-theme"
                 && File.ReadAllText(prefs) == "fixture-preferences", "Profile or existing Vencord changed.");
@@ -348,6 +497,29 @@ internal static partial class Setup
             InvokeCli(root, legacy, discord, false, true);
             Apply(home, standard, discord, Action.RemovePlugin, true);
             Require(Detect(resources, home, standard) == State.Standard, "Legacy removal failed.");
+            // Reproduce the original failure: an external Vencord repair upgrades
+            // 6955774 to 39263b0, including a renamed plugin and an added plugin.
+            string older = Unpack(home, true, Previous);
+            InvokeCli(root, older, discord, false, true);
+            TestStockCycle(home, older, discord, Previous);
+            Apply(home, older, discord, Action.Install, true);
+            var stale = Inspect(home, older, discord);
+            InvokeCli(root, standard, discord, false, true);
+            blocked = false;
+            try { Apply(home, standard, discord, Action.Install, true, stale.Identity); }
+            catch (SetupProblem ex) { blocked = ex.Key == Msg.Changed; }
+            Require(blocked && PointsTo(Loader(resources), standard), "A stale setup choice was applied.");
+            TestStockCycle(home, standard, discord, Latest);
+            File.WriteAllText(Patcher(older), "// Vencord " + Latest);
+            InvokeCli(root, older, discord, false, true);
+            Require(!Inspect(home, older, discord).Supported, "Mixed revisions passed preflight.");
+            File.WriteAllText(Patcher(older), "// Vencord abcdef0");
+            File.WriteAllText(Path.Combine(older, "dist", "renderer.js"), "// Vencord abcdef0\n// Standalone: true\nuserPlugin:!1");
+            InvokeCli(root, older, discord, false, true);
+            blocked = false;
+            try { Apply(home, older, discord, Action.Install, true); }
+            catch (SetupProblem ex) { blocked = ex.Key == Msg.Unsupported; }
+            Require(blocked && PointsTo(Loader(resources), older), "Unexpected revision was replaced.");
             string other = Path.Combine(dir, "Another build");
             Directory.CreateDirectory(Path.Combine(other, "dist"));
             InvokeCli(root, other, discord, false, true);
